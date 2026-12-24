@@ -82,12 +82,17 @@ class TrajectResolver(URIResolver):
         return '/' + (root_path / factory_path / view_path)
 
     def __or__(self, other: "TrajectResolver") -> "TrajectResolver":
-        return TrajectResolver(
-            contexts=(self.contexts | other.contexts),
-            views=(self.views | other.views)
+        if not isinstance(other, TrajectResolver):
+            return NotImplemented
+        return self.__class__(
+            contexts=self.contexts | other.contexts,
+            views=self.views | other.views
         )
 
     def __ior__(self, other: "TrajectResolver") -> "TrajectResolver":
-        self.contexts |= other.contexts
-        self.views |= other.views
+        if not isinstance(other, TrajectResolver):
+            return NotImplemented
+        # New ones: the current registries may be shared.
+        self.contexts, self.views = (
+            self.contexts | other.contexts, self.views | other.views)
         return self

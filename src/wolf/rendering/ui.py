@@ -106,15 +106,25 @@ class UI(Installable):
             EXPRESSION_TYPES["slot"] = SlotExpr
 
     def __or__(self, other: "UI"):
-        if not isinstance(other, self.__class__):
-            raise TypeError(
-                f"Unsupported merge between {self.__class__!r} "
-                f"and {other.__class__!r}"
-            )
+        if not isinstance(other, UI):
+            return NotImplemented
         return self.__class__(
             slots=self.slots | other.slots,
+            subslots=self.subslots | other.subslots,
             layouts=self.layouts | other.layouts,
             templates=self.templates | other.templates,
             macros=self.macros | other.macros,
             resources=self.resources | other.resources,
         )
+
+    def __ior__(self, other: "UI"):
+        if not isinstance(other, UI):
+            return NotImplemented
+        # New ones: the current ones may be shared with other interfaces.
+        self.slots = self.slots | other.slots
+        self.subslots = self.subslots | other.subslots
+        self.layouts = self.layouts | other.layouts
+        self.templates = self.templates | other.templates
+        self.macros = self.macros | other.macros
+        self.resources = self.resources | other.resources
+        return self

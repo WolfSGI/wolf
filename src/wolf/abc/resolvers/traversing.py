@@ -34,6 +34,18 @@ class Publisher:
                 return obj, '/'.join(unconsumed)
         return obj, '/'.join(unconsumed)
 
+    def __or__(self, other: "Publisher") -> "Publisher":
+        if not isinstance(other, Publisher):
+            return NotImplemented
+        return self.__class__(self.consumers | other.consumers)
+
+    def __ior__(self, other: "Publisher") -> "Publisher":
+        if not isinstance(other, Publisher):
+            return NotImplemented
+        # A new one: the publishers share `base_consumers` by default.
+        self.consumers = self.consumers | other.consumers
+        return self
+
 
 __all__ = [
     "PublicationRoot",

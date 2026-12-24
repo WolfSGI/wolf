@@ -35,13 +35,18 @@ class TraversingResolver(URIResolver):
     def path_for(self, *args, **kwargs):
         raise NotImplementedError("Unavailable for Traversing")
 
-    def __or__(self, other: "TraversingResolver"):
-        return TraversingResolver(
-            publisher=(self.publisher | other.publisher),
-            views=(self.views | other.views)
+    def __or__(self, other: "TraversingResolver") -> "TraversingResolver":
+        if not isinstance(other, TraversingResolver):
+            return NotImplemented
+        return self.__class__(
+            publisher=self.publisher | other.publisher,
+            views=self.views | other.views
         )
 
-    def __ior__(self, other: "TraversingResolver"):
-        self.publisher |= other.publisher
-        self.views |= other.views
+    def __ior__(self, other: "TraversingResolver") -> "TraversingResolver":
+        if not isinstance(other, TraversingResolver):
+            return NotImplemented
+        # New ones: the current publisher and views may be shared.
+        self.publisher, self.views = (
+            self.publisher | other.publisher, self.views | other.views)
         return self

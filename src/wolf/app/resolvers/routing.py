@@ -34,9 +34,14 @@ class RouteResolver(URIResolver):
     def path_for(self, name: str, /, **namespace):
         return self.router.path_for(name, **namespace)
 
-    def __or__(self, other: "RouteResolver"):
-        return RouteResolver(router=(self.router | other.router))
+    def __or__(self, other: "RouteResolver") -> "RouteResolver":
+        if not isinstance(other, RouteResolver):
+            return NotImplemented
+        return self.__class__(router=self.router | other.router)
 
-    def __ior__(self, other: "RouteResolver"):
-        self.router |= other.router
+    def __ior__(self, other: "RouteResolver") -> "RouteResolver":
+        if not isinstance(other, RouteResolver):
+            return NotImplemented
+        # A new one: the current router may be shared.
+        self.router = self.router | other.router
         return self
