@@ -3,6 +3,7 @@ import orjson
 import re
 import typing as t
 from http import HTTPStatus
+from io import RawIOBase
 from urllib.parse import parse_qsl
 from kettu.constants import WEB_CHARSETS
 from kettu.parsers.multipart import Multipart, charset_key
@@ -14,18 +15,53 @@ from kettu.types import Boundary, Charset, MIMEType
 
 MIME_TYPE_REGEX = re.compile(r"^multipart|[-\w.]+/[-\w.\+]+$")
 
+# In bytes. Files included: they are a part of the body.
+MAX_BODY_SIZE = 10 * 1024 * 1024
+
 Parser = t.Callable[[t.IO, MIMEType, Charset | Boundary | None], Data]
 
 
+class LimitedBody(RawIOBase):
+    """The body of a request, that can't be read beyond a size.
+
+    The Content-Length is not enough: it can be missing.
+    """
+
+    def __init__(self, body: t.IO, max_size: int):
+        self.body = body
+        self.remaining = max_size
+
+    def readable(self) -> bool:
+        return True
+
+    def readinto(self, buffer) -> int:
+        # A single byte in excess is enough to know.
+        data = self.body.read(min(len(buffer), self.remaining + 1))
+        if len(data) > self.remaining:
+            raise ContentTooLarge("The body of the request is too large.")
+        self.remaining -= len(data)
+        buffer[:len(data)] = data
+        return len(data)
+
+
 class BodyParser(dict[MIMEType, Parser]):
-    """The parsers of a body, by content type, and the charsets it can use.
+    """The parsers of a body, by content type, and what it can contain.
+
+    A body larger than `max_size`, in bytes, is refused. There is no limit if
+    it is None.
 
     The charset is chosen by the client: accepting any codec known to python
     would let it block the server with 'punycode', which is very slow.
     """
 
-    def __init__(self, *args, charsets: t.Iterable[str] = WEB_CHARSETS):
+    def __init__(
+            self,
+            *args,
+            charsets: t.Iterable[str] = WEB_CHARSETS,
+            max_size: int | None = MAX_BODY_SIZE
+    ):
         super().__init__(*args)
+        self.max_size = max_size
         self.charsets: set[str] = set()
         for charset in charsets:
             self.allow_charset(charset)
@@ -64,6 +100,8 @@ class BodyParser(dict[MIMEType, Parser]):
         ):
             raise HTTPError(
                 HTTPStatus.BAD_REQUEST, "Charset is not supported.")
+        if self.max_size is not None:
+            body = LimitedBody(body, self.max_size)
         try:
             return parser(body, header.mimetype, **header.options)
         except ContentTooLarge as exc:
