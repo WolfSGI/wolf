@@ -2,10 +2,12 @@ import structlog
 from dataclasses import dataclass, field
 from autorouting import MatchedRoute
 from autorouting.url import RouteURL
+from kettu.exceptions import HTTPError
 from wolf.app import Application
 from wolf.abc.resolvers import URIResolver
 from wolf.abc.resolvers.routing import routing_error
-from wolf.abc.resolvers.traject import ContextRegistry, ViewRegistry
+from wolf.abc.resolvers.traject import (
+    ContextNotFound, ContextRegistry, ViewRegistry)
 from wolf.abc.resolvers import Located, Params, Extra
 
 
@@ -31,9 +33,12 @@ class TrajectResolver(URIResolver):
 
     def resolve(self, request):
         app = request.get(Application)
-        leaf, view_path = self.contexts.resolve(
-            app, request.path, 'GET', request, partial=True
-        )
+        try:
+            leaf, view_path = self.contexts.resolve(
+                app, request.path, 'GET', request, partial=True
+            )
+        except ContextNotFound as exc:
+            raise HTTPError(404) from exc
 
         if not view_path.startswith('/'):
             view_path = f'/{view_path}'

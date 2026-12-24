@@ -12,6 +12,13 @@ C = t.TypeVar("C")
 Factory = t.Callable[[RequestProtocol, t.Any, Mapping[str, t.Any]], C]
 
 
+class ContextNotFound(LookupError):
+    """There is no object for this path.
+
+    Another `LookupError` is a mistake in a factory.
+    """
+
+
 def paths(path: str) -> tuple[str, str]:
     root = PurePosixPath(path)
     parents = list(root.parents)
@@ -80,7 +87,7 @@ class ContextRegistry(TypedRouter):
                 if found:
                     obj = found.component(request, root, **found.params)
                     if obj is None:
-                        raise LookupError(stub)
+                        raise ContextNotFound(stub)
                     located = Located(obj, parent=root, path=stub)
                     if not branch:
                         return located, ""
@@ -89,7 +96,7 @@ class ContextRegistry(TypedRouter):
                     )
         if partial:
             return root, path
-        raise LookupError()
+        raise ContextNotFound(path)
 
     def reverse(self, node1, node2):
         path_list = [[node1]]
@@ -134,6 +141,7 @@ class ContextRegistry(TypedRouter):
 
 
 __all__ = [
+    "ContextNotFound",
     "Factory",
     "ViewRegistry",
     "ContextRegistry",
