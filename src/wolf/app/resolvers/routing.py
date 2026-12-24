@@ -1,8 +1,7 @@
 import structlog
 from dataclasses import dataclass, field
-from kettu.exceptions import HTTPError
 from wolf.abc.resolvers import URIResolver, Params, Extra
-from wolf.abc.resolvers.routing import Router, MatchedRoute
+from wolf.abc.resolvers.routing import Router, MatchedRoute, routing_error
 
 
 logger = structlog.get_logger("wolf.app.resolvers")
@@ -21,7 +20,9 @@ class RouteResolver(URIResolver):
             request.path, request.method, extra=extra
         )
         if route is None:
-            raise HTTPError(404)
+            mismatch = self.router.get_mismatch(
+                request.path, request.method, extra=extra)
+            raise routing_error([mismatch], request.method)
 
         params = request.get(Params)
         params.update(route.params)

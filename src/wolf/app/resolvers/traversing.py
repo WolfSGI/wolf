@@ -1,7 +1,6 @@
 from dataclasses import dataclass, field
-from kettu.exceptions import HTTPError
 from wolf.abc.resolvers import URIResolver, Params, Extra
-from wolf.abc.resolvers.routing import MatchedRoute
+from wolf.abc.resolvers.routing import MatchedRoute, routing_error
 from wolf.abc.resolvers.traject import ViewRegistry
 from wolf.abc.resolvers.traversing import Publisher, PublicationRoot
 
@@ -25,7 +24,10 @@ class TraversingResolver(URIResolver):
             leaf, view_path, request.method, extra=extra
         )
         if view is None:
-            raise HTTPError(404)
+            raise routing_error(
+                self.views.get_mismatches(
+                    leaf, view_path, request.method, extra=extra),
+                request.method)
 
         params = request.get(Params)
         params.update(view.params)

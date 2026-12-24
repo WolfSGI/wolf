@@ -2,9 +2,9 @@ import structlog
 from dataclasses import dataclass, field
 from autorouting import MatchedRoute
 from autorouting.url import RouteURL
-from kettu.exceptions import HTTPError
 from wolf.app import Application
 from wolf.abc.resolvers import URIResolver
+from wolf.abc.resolvers.routing import routing_error
 from wolf.abc.resolvers.traject import ContextRegistry, ViewRegistry
 from wolf.abc.resolvers import Located, Params, Extra
 
@@ -44,7 +44,10 @@ class TrajectResolver(URIResolver):
             leaf, view_path, request.method, extra=extra
         )
         if view is None:
-            raise HTTPError(404)
+            raise routing_error(
+                self.views.get_mismatches(
+                    leaf, view_path, request.method, extra=extra),
+                request.method)
 
         params = request.get(Params)
         params |= view.params

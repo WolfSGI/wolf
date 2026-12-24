@@ -60,6 +60,10 @@ class Templates(Mapping[str, template.PageTemplate]):
     def __len__(self):
         return len(self.registry)
 
+    def __contains__(self, name) -> bool:
+        # Without loading the template.
+        return name in self.registry
+
     def macro(self, name: str, macroname: str):
         return self[name].macros[macroname]
 
@@ -73,7 +77,7 @@ class Templates(Mapping[str, template.PageTemplate]):
             tpl.expression_types |= self.expression_types
             return tpl
 
-        raise ValueError(f"Template not found: {name}.")
+        raise KeyError(f"Template not found: {name}.")
 
     def __or__(self, reg: "Templates"):
         if not isinstance(reg, Templates):

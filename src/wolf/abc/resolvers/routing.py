@@ -1,8 +1,9 @@
 import inspect
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from types import FunctionType
 from typing import Sequence, Any, get_args
-from autorouting import Router as BaseRouter, MatchedRoute
+from autorouting import Router as BaseRouter, MatchedRoute, Mismatch
+from kettu.exceptions import HTTPError
 from kettu.types import HTTPMethod, HTTPMethods
 from wolf.pipeline import Wrapper, chain_wrap
 from . import APIView
@@ -43,6 +44,31 @@ def get_endpoints(
         raise ValueError(
             f"Unknown HTTP method(s): {', '.join(sorted(unknown))}")
     yield endpoint, methods
+
+
+def routing_error(
+        mismatches: Iterable[Mismatch], method: HTTPMethod) -> HTTPError:
+    """The error to raise when none of the routers tried has a route.
+
+    A requirement can have an `error` attribute: a `HTTPError` that tells what
+    its refusal means, such as a 406. It is used if nothing else prevents the
+    route from being used: the client could not do anything about it.
+    """
+    allowed = {}
+    for mismatch in mismatches:
+        allowed.update(dict.fromkeys(mismatch.namespaces))
+        for requirements in mismatch.refused:
+            errors = [
+                getattr(requirement, "error", None)
+                for requirement in requirements.values()]
+            if None not in errors:
+                # Another one: the requirement is shared by the requests.
+                error = errors[0]
+                return HTTPError(error.status, error.body, error.headers)
+
+    if allowed and method not in allowed:
+        return HTTPError(405, headers={"Allow": ", ".join(allowed)})
+    return HTTPError(404)
 
 
 class Router(BaseRouter):
