@@ -37,33 +37,37 @@ class LayoutRegistry(TypedRegistry):
 
 
 def query_slot(econtext, name):
-    """Compute the result of a slot expression"""
+    """Compute the result of a slot expression.
+
+    Nothing is rendered if there is no such slot for this view and context.
+    Any error that happens beyond that is raised.
+    """
     request = econtext.get("request")  # mandatory.
     context = econtext.get("context", object())
     view = econtext.get("view", object())
     ui = econtext.get("ui", request.get(UI))
 
-    try:
-        manager = ui.slots.fetch(request, view, context, name=name)
-        if manager.__evaluate__(request, view=view, context=context):
-            return None
-
-        if manager.__metadata__.isclass:
-            manager = manager()
-
-        subslots = [
-            subslot
-            for subslot in ui.subslots.match_grouped(
-                request, manager, view, context
-            ).values()
-            if not subslot.__evaluate__(
-                request, manager=manager, view=view, context=context)
-        ]
-        return manager(request, view=view, context=context, items=subslots)
-
-    except LookupError:
-        # No slot found. We don't render anything.
+    found = ui.slots.lookup(request, view, context, name=name)
+    if next(found, None) is None:
         return None
+
+    # Still a LookupError if several slots are as specific as each other.
+    manager = ui.slots.fetch(request, view, context, name=name)
+    if manager.__evaluate__(request, view=view, context=context):
+        return None
+
+    if manager.__metadata__.isclass:
+        manager = manager()
+
+    subslots = [
+        subslot
+        for subslot in ui.subslots.match_grouped(
+            request, manager, view, context
+        ).values()
+        if not subslot.__evaluate__(
+            request, manager=manager, view=view, context=context)
+    ]
+    return manager(request, view=view, context=context, items=subslots)
 
 
 class SlotExpr:
