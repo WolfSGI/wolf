@@ -3,7 +3,7 @@ import typing as t
 from pathlib import PurePosixPath
 from abc import ABC, abstractmethod
 from collections import UserDict
-from kettu.exceptions import HTTPError
+from kettu.exceptions import ContentTooLarge, HTTPError, ParsingException
 from wolf.app.response import Response
 from wolf.wsgi.types import (
     WSGICallable, WSGIEnviron, StartResponse, ExceptionInfo
@@ -32,6 +32,11 @@ class Node(ABC, WSGICallable):
             wsgicallable = self.resolve(environ)
         except HTTPError as exc:
             wsgicallable = Response(exc.status, body=exc.body)
+        except ContentTooLarge as exc:
+            wsgicallable = Response(413, body=str(exc))
+        except ParsingException as exc:
+            # The request is malformed: this is not an error of the server.
+            wsgicallable = Response(400, body=str(exc))
         except Exception:
             wsgicallable = self.handle_exception(sys.exc_info(), environ)
             if wsgicallable is None:

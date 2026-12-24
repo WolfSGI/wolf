@@ -50,28 +50,20 @@ class TypedRouter(TypedValue[t.Any, Router], defaultdict):
             if matched is not None:
                 return matched
 
-    def route_for(self, context: t.Any, name: str, **params):
+    def route_for(self, context: t.Any, name: str, /, **params):
         for router in self.lookup(context.__class__):
-            route_url = router.get_by_name(name)
-            if route_url is not None:
-                path, _ = route_url.resolve(params)
+            path = router.path_for(name, **params)
+            if path is not None:
                 return path
-
-    def __or__(self, other: "TypedRouter"):
-        new = TypedRouter()
-        for cls, router in self.items():
-            new[cls] = router
-        for cls, router in other.items():
-            if cls in new:
-                new[cls] |= router
-            else:
-                new[cls] = router
-        return new
 
     def __ior__(self, other: "TypedRouter"):
         for cls, router in other.items():
-            if cls in self:
-                self[cls] |= router
-            else:
-                self[cls] = router
+            # A missing router is created: `other` keeps its own.
+            self[cls] |= router
         return self
+
+    def __or__(self, other: "TypedRouter"):
+        new = self.__class__()
+        new |= self
+        new |= other
+        return new

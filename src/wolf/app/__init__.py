@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 
 import svcs
 import structlog
-from kettu.exceptions import HTTPError
+from kettu.exceptions import HTTPError, ParsingException
 from wolf.pipeline import Wrapper, chain_wrap
 from wolf.abc.resolvers import URIResolver, Params, Extra
 from wolf.app.nodes import Mapping, Node
@@ -69,7 +69,7 @@ class Application(Node):
                 self.events.lifecycle.on_response.send(
                     self, response=response)
                 return response
-            except HTTPError as err:
+            except (HTTPError, ParsingException) as err:
                 logger.debug(err, exc_info=True)
                 raise
             except Exception as err:

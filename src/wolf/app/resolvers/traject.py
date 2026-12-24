@@ -55,6 +55,7 @@ class TrajectResolver(URIResolver):
             self,
             source: object,
             name: str,
+            /,
             target: object | None = None,
             **namespace
     ) -> str:

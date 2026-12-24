@@ -127,11 +127,6 @@ class ContextRegistry(TypedRouter):
         # No path is found
         raise LookupError("No path found.")
 
-    def __or__(self, other: "ContextRegistry"):
-        new: ContextRegistry = super().__or__(other)
-        new._reverse = self._reverse | other._reverse
-        return new
-
     def __ior__(self, other: "ContextRegistry"):
         new: ContextRegistry = super().__ior__(other)
         new._reverse |= other._reverse

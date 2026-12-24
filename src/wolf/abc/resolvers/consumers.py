@@ -1,20 +1,15 @@
 from abc import ABC, abstractmethod
-from signature_registries import Registry, Proxy
+from signature_registries import Registry, by_order
 from wolf.abc.resolvers import Located
-from plum import Signature
 
 
 NOT_FOUND = object()
 
 
-def consumer_sorter(result: tuple[Signature, Proxy]):
-    return result[1].__metadata__.order
-
-
 class ConsumerRegistry(Registry):
 
     def consumers_for(self, obj: object):
-        for consumer in self.lookup(obj, None, sorter=consumer_sorter):
+        for consumer in self.lookup(obj, sorter=by_order):
             yield consumer(obj)
 
 

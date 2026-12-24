@@ -31,7 +31,7 @@ class RouteResolver(URIResolver):
         request.context.register_local_value(MatchedRoute, route)
         return route.component(request)
 
-    def path_for(self, name: str, **namespace):
+    def path_for(self, name: str, /, **namespace):
         return self.router.path_for(name, **namespace)
 
     def __or__(self, other: "RouteResolver"):

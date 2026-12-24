@@ -1,68 +1,48 @@
 import inspect
-import types
-from typing import Sequence, Any, Type, get_args
-from plum import dispatch, overload
+from collections.abc import Callable, Iterator
+from types import FunctionType
+from typing import Sequence, Any, get_args
 from autorouting import Router as BaseRouter, MatchedRoute
-from kettu.types import HTTPMethod
+from kettu.types import HTTPMethod, HTTPMethods
 from wolf.pipeline import Wrapper, chain_wrap
 from . import APIView
 
 
 METHODS = frozenset(get_args(HTTPMethod))
-HTTPMethods = Sequence[HTTPMethod]
 MatchedRoute  # Exposed.
 
 
-@overload
 def get_endpoints(
-        view: types.FunctionType | types.CoroutineType,
+        view: FunctionType | type,
         methods: HTTPMethods | None = None
-):
-    if methods is None:
-        methods = {"GET"}
+) -> Iterator[tuple[Callable, HTTPMethods]]:
+    """The callables of a view, with the HTTP methods they answer to."""
+    if isinstance(view, type) and issubclass(view, APIView):
+        if methods is not None:
+            raise AttributeError(
+                "Registration of APIView does not accept methods.")
+        for name, func in inspect.getmembers(view(), inspect.ismethod):
+            if name in METHODS:
+                yield func, [name]
+        return
+
+    if isinstance(view, type):
+        endpoint = view()
+        if not callable(endpoint):
+            raise AttributeError(
+                f"Instance of {view!r} needs to be callable.")
+    elif isinstance(view, FunctionType):
+        endpoint = view
     else:
-        unknown = set(methods) - METHODS
-        if unknown:
-            raise ValueError(
-                f"Unknown HTTP method(s): {', '.join(unknown)}")
-    yield view, methods
-
-
-@overload
-def get_endpoints(view: Type[APIView], methods: HTTPMethods | None = None):
-    inst = view()
-    if methods is not None:
-        raise AttributeError(
-            "Registration of APIView does not accept methods.")
-    members = inspect.getmembers(
-        inst, predicate=(
-            lambda x: inspect.ismethod(x) and x.__name__ in METHODS
-        )
-    )
-    for name, func in members:
-        yield func, [name]
-
-
-@overload
-def get_endpoints(view: Type, methods: HTTPMethods | None = None):
-    inst = view()
-    if not callable(inst):
-        raise AttributeError(
-            f"Instance of {view!r} needs to be callable.")
+        raise TypeError(
+            f"A view is a function or a class, not {view!r}.")
 
     if methods is None:
-        methods = {"GET"}
-    else:
-        unknown = set(methods) - METHODS
-        if unknown:
-            raise ValueError(
-                f"Unknown HTTP method(s): {', '.join(unknown)}")
-    yield inst, methods
-
-
-@dispatch
-def get_endpoints(view, methods: HTTPMethods | None = None):
-    pass
+        methods = ["GET"]
+    elif unknown := set(methods) - METHODS:
+        raise ValueError(
+            f"Unknown HTTP method(s): {', '.join(sorted(unknown))}")
+    yield endpoint, methods
 
 
 class Router(BaseRouter):
@@ -91,9 +71,3 @@ class Router(BaseRouter):
             return value
 
         return routing
-
-    def path_for(self, name: str, **params):
-        route_url = self.get_by_name(name)
-        if route_url is not None:
-            path, _ = route_url.resolve(params)
-            return path
