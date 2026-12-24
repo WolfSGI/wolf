@@ -5,7 +5,7 @@ from typing import Generic, TypeVar, AnyStr
 from collections.abc import Mapping, Iterable, Iterator, Callable
 from http import HTTPStatus
 from collections import deque
-from kettu.headers import Cookies
+from kettu.headers import ContentType, Cookies
 from kettu.response import ResponseHeaders
 from kettu.constants import EMPTY_STATUSES, REDIRECT_STATUSES
 from kettu.types import HTTPCode
@@ -17,6 +17,8 @@ F = TypeVar("F", bound=Callable)
 
 
 UNSET = object()
+
+HTML = ContentType("text/html", {"charset": "utf-8"})
 
 
 class FileResponseProtocol:
@@ -113,7 +115,7 @@ class ResponseProtocol(Generic[F]):
             headers: HeadersT | None = None,
     ) -> "ResponseProtocol":
         response = cls(code, body, headers=headers)
-        response.headers.content_type = "text/html; charset=utf-8"
+        response.headers.content_type = HTML
         return response
 
     @classmethod

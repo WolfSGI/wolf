@@ -38,10 +38,10 @@ def test_multipart_parser_form():
      b"Multipart form has too many parts."),
     (part(b"a" * (MAX_TEXT_SIZE + 1)) + END, 413,
      b"Multipart form has too much text."),
-    (END, 400, b"Multipart body is malformed."),
     (b"no frontier", 400, b"Multipart body is truncated."),
     (b"--frontier\r\nX-Name: value\r\n\r\nvalue\r\n" + END, 400,
-     b"Content-Disposition is missing."),
+     b"Multipart body is malformed: "
+     b"Missing Content-Disposition segment header."),
     # The connection was lost, or the client is wrong.
     (part(b"value"), 400, b"Multipart body is truncated."),
     (part(b"value") + part(b"content", "file", "file.txt")[:-4], 400,
@@ -52,3 +52,8 @@ def test_multipart_parser_refused_body(body, status, message):
         parse(body)
     assert exc.value.status == status
     assert exc.value.body == message
+
+
+def test_multipart_parser_empty_form():
+    # This is what a browser sends for a form without any field.
+    assert parse(END).form == []

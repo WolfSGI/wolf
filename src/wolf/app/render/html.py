@@ -66,10 +66,12 @@ def html(func=None, *, resources: Sequence[Resource] | None = None):
                 needed_resources.precede(ui.resources)
             if resources:
                 needed_resources.update(resources)
-            content = needed_resources.apply(
-                content,
-                request.application_uri
-            )
+            if needed_resources:
+                # The URI is computed: only if there is something to add.
+                content = needed_resources.apply(
+                    content,
+                    request.application_uri
+                )
 
         return request.response_cls.html(body=content)
 
