@@ -1,7 +1,7 @@
 import structlog
 import itsdangerous
 from functools import wraps
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from http_session.cookie import SameSite, HashAlgorithm, SignedCookieManager
 from http_session import Store, Session
 
@@ -12,7 +12,8 @@ logger = structlog.get_logger("wolf.app.middlewares.session")
 @dataclass(kw_only=True)
 class HTTPSession:
     store: Store
-    secret: str
+    # They sign the cookies: they must not end up in a log.
+    secret: str = field(repr=False)
     samesite: SameSite = SameSite.lax
     httponly: bool = True
     digest: str = HashAlgorithm.sha1.name
@@ -20,7 +21,7 @@ class HTTPSession:
     cookie_name: str = "sid"
     secure: bool = True
     save_new_empty: bool = False
-    salt: str | None = None
+    salt: str | None = field(default=None, repr=False)
     domain: str | None = None
 
     def __post_init__(self):
@@ -44,9 +45,9 @@ class HTTPSession:
                     except itsdangerous.exc.SignatureExpired:
                         # Session expired. We generate a new one.
                         pass
-                    except itsdangerous.exc.BadTimeSignature:
-                        # Discrepancy in time signature.
-                        # Invalid, generate a new one
+                    except itsdangerous.exc.BadSignature:
+                        # Malformed, or signed with another secret.
+                        # Invalid, we generate a new one.
                         pass
                     else:
                         new = False

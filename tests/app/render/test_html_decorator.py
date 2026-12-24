@@ -80,5 +80,5 @@ def test_html_render_resources():
     with request(context):
         response = my_view(request)
 
-    assert response.body == b'\n<html>\n  <head><script src="http:/localhost/static/my_lib/hello.js" integrity="sha256-yFZn6wscZfgJynmR6A9NFVN6HMNUwHhfE1TrMnJ2HPA="></script>\n<link rel="stylesheet" href="http:/localhost/static/my_lib/example.css" integrity="sha256-ogCX0ULq8M9SOMyenKNy8HjkPNfr9lNokjg7i09IUBs=" />\n</head>\n  <body>This is the content</body>\n</html>\n'
+    assert response.body == b'\n<html>\n  <head><script src="http://localhost/static/my_lib/hello.js" integrity="sha256-yFZn6wscZfgJynmR6A9NFVN6HMNUwHhfE1TrMnJ2HPA="></script>\n<link rel="stylesheet" href="http://localhost/static/my_lib/example.css" integrity="sha256-ogCX0ULq8M9SOMyenKNy8HjkPNfr9lNokjg7i09IUBs=" />\n</head>\n  <body>This is the content</body>\n</html>\n'
     assert response.headers == {'Content-Type': 'text/html;charset=utf-8'}

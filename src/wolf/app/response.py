@@ -1,6 +1,7 @@
 from io import BytesIO
 from pathlib import Path
 from typing import Iterable
+from wsgiref.util import FileWrapper
 from wolf.abc.response import ResponseProtocol, FileResponseProtocol
 from wolf.wsgi.types import WSGIEnviron, WSGICallable, StartResponse, Finisher
 
@@ -38,7 +39,6 @@ class FileWrapperResponse(WSGICallable, FileResponseProtocol):
             raise TypeError(
                 "Response file should be a Path or a BytesIO object.")
 
-        if 'wsgi.file_wrapper' in environ:
-            return environ['wsgi.file_wrapper'](filelike, self.block_size)
-
-        return iter(lambda: filelike.read(self.block_size), '')
+        # The one of the server is optional.
+        file_wrapper = environ.get('wsgi.file_wrapper', FileWrapper)
+        return file_wrapper(filelike, self.block_size)

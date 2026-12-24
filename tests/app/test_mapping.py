@@ -143,14 +143,14 @@ def test_nested_mapping():
     environ = {'SCRIPT_NAME': '', 'PATH_INFO': '/no'}
     node = Mapping({"/some":  Mapping({'/thing': basic_app})})
     b"".join(node(environ, start_response))
-    start_response.assert_called_with('404 Not Found', [])
+    assert start_response.call_args.args[0] == '404 Not Found'
     assert environ == {'SCRIPT_NAME': '', 'PATH_INFO': '/no'}
     start_response.reset()
 
     environ = {'SCRIPT_NAME': '', 'PATH_INFO': '/some'}
     node = Mapping({"/some":  Mapping({'/thing': basic_app})})
     node(environ, start_response)
-    start_response.assert_called_with('404 Not Found', [])
+    assert start_response.call_args.args[0] == '404 Not Found'
     assert environ == {'SCRIPT_NAME': '/some', 'PATH_INFO': '/'}
     start_response.reset()
 

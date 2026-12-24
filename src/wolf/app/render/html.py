@@ -25,13 +25,17 @@ class BoundResources(NeededResources):
         if isinstance(body, str):
             body = body.encode()
 
+        # This is not a filesystem path: joined as such, an absolute path would
+        # drop the base URI, and "http://" would lose a slash.
+        uri = f"{base_uri.rstrip('/')}/{str(self.path).lstrip('/')}"
+
         top = b""
         bottom = b""
         for resource in self.unfold():
             if resource.bottom:
-                bottom += resource.render(base_uri / self.path)
+                bottom += resource.render(uri)
             else:
-                top += resource.render(base_uri / self.path)
+                top += resource.render(uri)
         if top:
             body = body.replace(b"</head>", top + b"</head>", 1)
         if bottom:

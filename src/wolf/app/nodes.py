@@ -3,11 +3,30 @@ import typing as t
 from pathlib import PurePosixPath
 from abc import ABC, abstractmethod
 from collections import UserDict
+from kettu.constants import EMPTY_STATUSES
 from kettu.exceptions import ContentTooLarge, HTTPError, ParsingException
+from kettu.response import ResponseHeaders
+from kettu.types import HeadersT, HTTPCode
 from wolf.app.response import Response
 from wolf.wsgi.types import (
     WSGICallable, WSGIEnviron, StartResponse, ExceptionInfo
 )
+
+
+def error_response(
+        status: HTTPCode,
+        body: str | bytes | None = None,
+        headers: HeadersT | None = None
+) -> Response:
+    """The body is a plain text, unless the headers tell otherwise."""
+    # A copy: those of an exception may be shared.
+    response = Response(status, body, ResponseHeaders(headers).copy())
+    if (
+        response.status not in EMPTY_STATUSES
+        and "Content-Type" not in response.headers
+    ):
+        response.headers.content_type = "text/plain; charset=utf-8"
+    return response
 
 
 class Node(ABC, WSGICallable):
@@ -31,12 +50,12 @@ class Node(ABC, WSGICallable):
         try:
             wsgicallable = self.resolve(environ)
         except HTTPError as exc:
-            wsgicallable = Response(exc.status, body=exc.body)
+            wsgicallable = error_response(exc.status, exc.body, exc.headers)
         except ContentTooLarge as exc:
-            wsgicallable = Response(413, body=str(exc))
+            wsgicallable = error_response(413, str(exc))
         except ParsingException as exc:
             # The request is malformed: this is not an error of the server.
-            wsgicallable = Response(400, body=str(exc))
+            wsgicallable = error_response(400, str(exc))
         except Exception:
             wsgicallable = self.handle_exception(sys.exc_info(), environ)
             if wsgicallable is None:

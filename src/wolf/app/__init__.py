@@ -6,7 +6,7 @@ import structlog
 from kettu.exceptions import HTTPError, ParsingException
 from wolf.pipeline import Wrapper, chain_wrap
 from wolf.abc.resolvers import URIResolver, Params, Extra
-from wolf.app.nodes import Mapping, Node
+from wolf.app.nodes import Mapping, Node, error_response
 from wolf.app.response import Response
 from wolf.app.request import Request
 from wolf.wsgi.types import WSGIEnviron, WSGICallable, ExceptionInfo
@@ -16,6 +16,7 @@ from wolf.app.events import Events
 
 
 logger = structlog.get_logger("wolf.app")
+Response  # Exposed.
 
 
 @dataclass(kw_only=True, repr=False)
@@ -33,12 +34,16 @@ class Application(Node):
         self.services.register_factory(Extra, Extra)
 
     def handle_exception(self, exc_info: ExceptionInfo, environ: WSGIEnviron):
-        """Override from the Node class to handle errors are 500 responses.
+        """Override from the Node class to handle errors as 500 responses.
+
+        The client is not told about the error: its message could contain a
+        path, a query or some personal data.
         """
-        typ, err, tb = exc_info
-        logger.critical(err, exc_info=False)
+        # No traceback here. Showing it may read the local variables, and the
+        # services they depend on are closed: see `resolve`.
+        logger.critical(exc_info[1], exc_info=False)
         self.events.lifecycle.on_error.send(self, exc_info=exc_info)
-        return Response(500, str(err))
+        return error_response(500)
 
     def use(self, *components: Installable):
         logger.info(f"Installing new components on {self}.")
@@ -73,5 +78,6 @@ class Application(Node):
                 logger.debug(err, exc_info=True)
                 raise
             except Exception as err:
+                # While the services are still open.
                 logger.critical(err, exc_info=True)
                 raise

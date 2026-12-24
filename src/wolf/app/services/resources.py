@@ -1,6 +1,6 @@
 from pathlib import PurePosixPath
 from html_resources.store import Repository
-from wolf.app.nodes import Node
+from wolf.app.nodes import Node, error_response
 from wolf.app.render.html import BoundResources
 from wolf.app.response import Response, FileWrapperResponse
 from wolf.app.pluggability import Installable
@@ -22,11 +22,12 @@ class ResourceManager(Installable, Node):
         return BoundResources(self.path)
 
     def resolve(self, environ):
-        info = self.repository.match(
-            PurePosixPath(environ["PATH_INFO"].lstrip('/'))
-        )
-        if not info:
-            return Response(status=404)
+        try:
+            info = self.repository.match(
+                PurePosixPath(environ["PATH_INFO"].lstrip('/'))
+            )
+        except KeyError:
+            return error_response(404)
 
         headers = {
             "Content-Length": str(info.size),
