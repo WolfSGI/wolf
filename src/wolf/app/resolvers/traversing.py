@@ -1,6 +1,6 @@
 from dataclasses import dataclass, field
 from wolf.abc.resolvers import URIResolver, Params, Extra
-from wolf.abc.resolvers.routing import MatchedRoute, routing_error
+from wolf.abc.resolvers.routing import routing_error
 from wolf.abc.resolvers.traject import ViewRegistry
 from wolf.abc.resolvers.traversing import Publisher, PublicationRoot
 
@@ -29,7 +29,7 @@ class TraversingResolver(URIResolver):
 
         params = request.get(Params)
         params.update(view.params)
-        request.context.register_local_value(MatchedRoute, view)
+        request.route = view
         return view.component(request, context=leaf)
 
     def path_for(self, *args, **kwargs):

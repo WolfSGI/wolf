@@ -25,10 +25,7 @@ class RouteResolver(URIResolver):
 
         params = request.get(Params)
         params.update(route.params)
-        # Register the route and its params.
-        # No need to guess the type. For optimization purposes,
-        # we provide it.
-        request.context.register_local_value(MatchedRoute, route)
+        request.route = route
         return route.component(request)
 
     def path_for(self, name: str, /, **namespace):

@@ -1,6 +1,5 @@
 import structlog
 from dataclasses import dataclass, field
-from autorouting import MatchedRoute
 from autorouting.url import RouteURL
 from kettu.exceptions import HTTPError
 from wolf.app import Application
@@ -54,7 +53,7 @@ class TrajectResolver(URIResolver):
 
         params = request.get(Params)
         params |= view.params
-        request.context.register_local_value(MatchedRoute, view)
+        request.route = view
         return view.component(request, context=leaf)
 
     def path_for(

@@ -4,6 +4,7 @@ import urllib.parse
 from contextlib import contextmanager
 from datetime import datetime
 from svcs.exceptions import ServiceNotFoundError
+from autorouting import MatchedRoute
 from kettu.datastructures import Data
 from kettu.exceptions import HTTPError
 from kettu import headers
@@ -47,12 +48,33 @@ def header_property(
     return immutable_cached_property(getter)
 
 
+def get_matched_route(svcs_container: svcs.Container) -> MatchedRoute:
+    route = svcs_container.get(Request).route
+    if route is None:
+        # The request has not been resolved yet.
+        raise ServiceNotFoundError(MatchedRoute)
+    return route
+
+
+# What can be obtained from any request, with `request.get`. These factories
+# are registered once in a registry. What they return belongs to the container
+# of each request, which gives them the current one.
+REQUEST_SERVICES = {
+    headers.Cookies: lambda svcs_container: (
+        svcs_container.get(Request).cookies),
+    headers.Query: lambda svcs_container: svcs_container.get(Request).query,
+    Data: lambda svcs_container: svcs_container.get(Request).data,
+    MatchedRoute: get_matched_route,
+}
+
+
 class Request(RequestProtocol[WSGIEnviron]):
 
-    __slots__ = ('environ', 'context', 'response_cls')
+    __slots__ = ('environ', 'context', 'response_cls', 'route')
 
     context: svcs.Container | None
     response_cls: type[Response] | type[FileWrapperResponse]
+    route: MatchedRoute | None
 
     def __init__(
             self,
@@ -60,17 +82,17 @@ class Request(RequestProtocol[WSGIEnviron]):
             response_cls: type[Response] | type[FileWrapperResponse] = Response
     ):
         self.context = None
+        self.route = None  # Set by the resolver.
         self.environ = environ
         self.response_cls = response_cls
 
     @contextmanager
     def __call__(self, registry: svcs.Registry) -> 'Request':
+        for service, factory in REQUEST_SERVICES.items():
+            if service not in registry:
+                registry.register_factory(service, factory)
+
         with svcs.Container(registry) as context:
-            context.register_local_factory(
-                headers.Cookies, lambda: self.cookies)
-            context.register_local_factory(
-                headers.Query, lambda: self.query)
-            context.register_local_factory(Data, lambda: self.data)
             context.register_local_value(Request, self)
             self.context = context
             yield self
@@ -219,3 +241,4 @@ class Request(RequestProtocol[WSGIEnviron]):
                 self.content_type
             )
         return Data()
+

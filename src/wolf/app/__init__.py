@@ -75,7 +75,12 @@ class Application(Node):
                     self, response=response)
                 return response
             except (HTTPError, ParsingException) as err:
-                logger.debug(err, exc_info=True)
+                # An expected answer: a traceback would take much longer than
+                # the request itself.
+                logger.debug(
+                    repr(err),
+                    method=environ.get("REQUEST_METHOD"),
+                    path=environ.get("PATH_INFO"))
                 raise
             except Exception as err:
                 # While the services are still open.
