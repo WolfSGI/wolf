@@ -60,7 +60,7 @@ def test_routing_error_unknown_path(resolver):
 def test_routing_error_method(resolver):
     register(resolver, object, "/page", methods=["GET", "PUT"])
     status, headers, _ = call(resolver, "POST", "/page")
-    assert (status, headers["allow"]) == (405, "GET, PUT")
+    assert (status, headers["allow"]) == (405, "GET, HEAD, PUT")
 
 
 def test_routing_error_of_a_requirement(resolver):
@@ -92,9 +92,9 @@ def test_routing_error_of_several_contexts(cls):
     resolver = cls()
     register(resolver, dict, "/page", methods=["GET"])
     register(resolver, object, "/page", methods=["PUT"])
-    mismatches = list(resolver.views.get_mismatches(Root(), "/page", "POST"))
-    assert [found.namespaces for found in mismatches] == [("GET",), ("PUT",)]
+    groups = resolver.views.get_groups(Root(), "/page")
+    assert [list(group) for group in groups] == [["GET"], ["PUT"]]
     if cls is TraversingResolver:
         # The views of the parent classes are allowed as well.
         status, headers, _ = call(resolver, "POST", "/page")
-        assert (status, headers["allow"]) == (405, "GET, PUT")
+        assert (status, headers["allow"]) == (405, "GET, HEAD, PUT")

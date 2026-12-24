@@ -21,7 +21,9 @@ def call(policy, view=None, method="GET", **headers):
         "/", method=method, headers={"Origin": ORIGIN, **headers}).environ
     b"".join(app(environ, start_response))
     status, headers = start_response.call_args.args
-    return status, dict(headers)
+    headers = dict(headers)
+    headers.pop("content-length", None)
+    return status, headers
 
 
 def test_cors_preflight():

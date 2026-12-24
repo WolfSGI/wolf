@@ -11,6 +11,9 @@ from wolf.utils import immutable_cached_property
 E = TypeVar("E", bound=Mapping)
 T = TypeVar('T')
 
+# Those of the RFC 3986, but the single quote: an URI ends up in a page.
+QUERY_CHARACTERS = "%/?:@!$&()*+,;="
+
 
 class RequestProtocol(ABC, BaseRequestProtocol, Generic[E]):
     environ: E
@@ -74,9 +77,12 @@ class RequestProtocol(ABC, BaseRequestProtocol, Generic[E]):
         return f"{scheme}://{server}:{port}{self.root_path}"
 
     def uri(self, include_query: bool = True) -> str:
-        path_info = urllib.parse.quote(self.path)
-        if include_query:
-            qs = urllib.parse.quote(self.querystring)
-            if qs:
-                return f"{self.application_uri}{path_info}?{qs}"
-        return f"{self.application_uri}{path_info}"
+        uri = f"{self.application_uri}{urllib.parse.quote(self.path)}"
+        if include_query and (query := self.querystring):
+            if isinstance(query, str):
+                # Each character is a byte: see the PEP 3333.
+                query = query.encode("latin-1")
+            # The client already encoded it, unlike the path. This only encodes
+            # what is not allowed in an URI.
+            return f"{uri}?{urllib.parse.quote(query, safe=QUERY_CHARACTERS)}"
+        return uri

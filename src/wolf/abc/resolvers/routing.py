@@ -2,7 +2,7 @@ import inspect
 from collections.abc import Callable, Iterable, Iterator
 from types import FunctionType
 from typing import Sequence, Any, get_args
-from autorouting import Router as BaseRouter, MatchedRoute, Mismatch
+from autorouting import Router as BaseRouter, MatchedRoute, RouteGroup
 from kettu.exceptions import HTTPError
 from kettu.types import HTTPMethod, HTTPMethods
 from wolf.pipeline import Wrapper, chain_wrap
@@ -47,21 +47,33 @@ def get_endpoints(
 
 
 def routing_error(
-        mismatches: Iterable[Mismatch], method: HTTPMethod) -> HTTPError:
-    """The error to raise when none of the routers tried has a route.
+        groups: Iterable[RouteGroup | None],
+        method: HTTPMethod,
+        extra: dict | None = None
+) -> HTTPError:
+    """The error to raise when there is no route in what a path has.
+
+    There is a group for each of the routers that were tried.
 
     A requirement can have an `error` attribute: a `HTTPError` that tells what
     its refusal means, such as a 406. It is used if nothing else prevents the
     route from being used: the client could not do anything about it.
     """
     allowed = {}
-    for mismatch in mismatches:
-        allowed.update(dict.fromkeys(mismatch.namespaces))
-        for requirements in mismatch.refused:
+    for group in filter(None, groups):
+        for name in group:
+            allowed[name] = None
+            if name == "GET":
+                allowed["HEAD"] = None
+        routes = [*group.get(method, ())]
+        if method == "HEAD":
+            routes.extend(group.get("GET", ()))
+        for route in routes:
+            unmet = route.get_unmet_requirements(extra)
             errors = [
                 getattr(requirement, "error", None)
-                for requirement in requirements.values()]
-            if None not in errors:
+                for requirement in unmet.values()]
+            if errors and None not in errors:
                 # Another one: the requirement is shared by the requests.
                 error = errors[0]
                 return HTTPError(error.status, error.body, error.headers)
@@ -72,6 +84,17 @@ def routing_error(
 
 
 class Router(BaseRouter):
+    """The routes of an application, by HTTP method.
+
+    A HEAD is answered by the route for GET, unless it has its own.
+    """
+
+    def get(self, path: str, method: HTTPMethod, extra: dict | None = None):
+        found = super().get(path, method, extra)
+        if found is None and method == "HEAD":
+            return super().get(path, "GET", extra)
+        return found
+
     def register(
         self,
         path: str,

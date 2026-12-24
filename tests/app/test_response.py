@@ -24,29 +24,36 @@ def test_wrong_body_type():
     with pytest.raises(TypeError):
         list(response(environ, start_response))
 
-    start_response.assert_called_with('200 OK', [])
+    # The server can still answer something else.
+    start_response.assert_not_called()
 
 
 def test_bytes_representation_bodyless():
     app = webtest.TestApp(
-        Response(HTTPStatus.ACCEPTED)
+        Response(HTTPStatus.ACCEPTED, headers={"Content-Type": "text/plain"})
     )
     response = app.get('/')
     assert response.status_int == 202
     assert response.body == (
         b'Request accepted, processing continues off-line'
     )
-    assert list(response.headers.items()) == [('Content-Length', '47')]
+    assert list(response.headers.items()) == [
+        ('content-type', 'text/plain'), ('content-length', '47')]
 
 
 def test_representation_with_body():
     app = webtest.TestApp(
-        Response(HTTPStatus.OK, body="Super")
+        Response(
+            HTTPStatus.OK,
+            body="Super",
+            headers={"Content-Type": "text/plain"}
+        )
     )
     response = app.get('/')
     assert response.status_int == 200
     assert response.body == b'Super'
-    assert list(response.headers.items()) == [('Content-Length', '5')]
+    assert list(response.headers.items()) == [
+        ('content-type', 'text/plain'), ('content-length', '5')]
 
 
 def test_representation_bodyless_with_body():

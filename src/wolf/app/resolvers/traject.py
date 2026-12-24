@@ -49,10 +49,8 @@ class TrajectResolver(URIResolver):
             leaf, view_path, request.method, extra=extra
         )
         if view is None:
-            raise routing_error(
-                self.views.get_mismatches(
-                    leaf, view_path, request.method, extra=extra),
-                request.method)
+            groups = self.views.get_groups(leaf, view_path)
+            raise routing_error(groups, request.method, extra)
 
         params = request.get(Params)
         params |= view.params

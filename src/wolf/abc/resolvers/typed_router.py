@@ -2,7 +2,7 @@ import typing as t
 from collections import defaultdict
 from wolf.pipeline import chain_wrap
 from signature_registries import TypedValue
-from .routing import Router, HTTPMethods, Mismatch, get_endpoints
+from .routing import Router, HTTPMethods, RouteGroup, get_endpoints
 
 
 class TypedRouter(TypedValue[t.Any, Router], defaultdict):
@@ -50,18 +50,11 @@ class TypedRouter(TypedValue[t.Any, Router], defaultdict):
             if matched is not None:
                 return matched
 
-    def get_mismatches(
-            self,
-            context: t.Any,
-            path: str,
-            method: str,
-            extra: dict | None = None
-    ) -> t.Iterator[Mismatch]:
-        """Why `match` returns None, for each router it tried."""
+    def get_groups(
+            self, context: t.Any, path: str) -> t.Iterator[RouteGroup | None]:
+        """What each router tried by `match` has for a path."""
         for router in self.lookup(context.__class__):
-            mismatch = router.get_mismatch(path, method, extra=extra)
-            if mismatch is not None:
-                yield mismatch
+            yield router.get_group(path)
 
     def route_for(self, context: t.Any, name: str, /, **params):
         for router in self.lookup(context.__class__):

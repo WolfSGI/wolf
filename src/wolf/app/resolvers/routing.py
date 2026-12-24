@@ -20,9 +20,8 @@ class RouteResolver(URIResolver):
             request.path, request.method, extra=extra
         )
         if route is None:
-            mismatch = self.router.get_mismatch(
-                request.path, request.method, extra=extra)
-            raise routing_error([mismatch], request.method)
+            group = self.router.get_group(request.path)
+            raise routing_error([group], request.method, extra)
 
         params = request.get(Params)
         params.update(route.params)

@@ -69,19 +69,26 @@ class ResponseProtocol(Generic[F]):
     def cookies(self) -> Cookies:
         return self.headers.cookies
 
+    def get_content(self) -> bytes | None:
+        """The whole body, or None if it is a stream."""
+        if self.status in EMPTY_STATUSES:
+            return b""
+        if self.body is None:
+            return self.status.description.encode()
+        if isinstance(self.body, bytes):
+            return self.body
+        if isinstance(self.body, str):
+            return self.body.encode()
+        if isinstance(self.body, Iterator):
+            return None
+        raise TypeError(f"Body of type {type(self.body)!r} is not supported.")
+
     def __iter__(self) -> Iterator[bytes]:
-        if self.status not in EMPTY_STATUSES:
-            if self.body is None:
-                yield self.status.description.encode()
-            elif isinstance(self.body, bytes):
-                yield self.body
-            elif isinstance(self.body, str):
-                yield self.body.encode()
-            elif isinstance(self.body, Iterator):
-                yield from self.body
-            else:
-                raise TypeError(
-                    f"Body of type {type(self.body)!r} is not supported.")
+        content = self.get_content()
+        if content is None:
+            yield from self.body
+        elif content:
+            yield content
 
     @classmethod
     def to_json(

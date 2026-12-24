@@ -15,6 +15,9 @@ def call(error):
     start_response = Mock()
     body = b"".join(app(EnvironBuilder.blank("/").environ, start_response))
     status, headers = start_response.call_args.args
+    if body:
+        # The last one: it is added by the response.
+        assert headers.pop() == ("content-length", str(len(body)))
     return status, headers, body
 
 

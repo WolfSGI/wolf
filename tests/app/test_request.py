@@ -23,7 +23,7 @@ def test_request():
     assert request.content_type is None
     assert request.data == Data()
     assert request.application_uri == 'http://localhost'
-    assert request.uri() == 'http://localhost/?key%3D1'
+    assert request.uri() == 'http://localhost/?key=1'
     assert request.uri(include_query=False) == 'http://localhost/'
 
 
