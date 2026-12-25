@@ -1,6 +1,6 @@
 import typing as t
 from collections import defaultdict
-from wolf.pipeline import chain_wrap
+from wolf.pipeline import Wrapper, chain_wrap
 from signature_registries import TypedValue
 from .routing import Router, HTTPMethods, RouteGroup, get_endpoints
 
@@ -24,8 +24,8 @@ class TypedRouter(TypedValue[t.Any, Router], defaultdict):
         self,
         root: t.Type,
         path: str,
-        pipeline=None,
         methods: HTTPMethods | None = None,
+        pipeline: t.Sequence[Wrapper] | None = None,
         **kwargs,
     ):
         def routing(value: t.Any):

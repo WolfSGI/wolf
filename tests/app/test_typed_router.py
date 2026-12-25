@@ -1,4 +1,5 @@
 import pytest
+from wolf.abc.resolvers.routing import Router
 from wolf.abc.resolvers.traject import ContextRegistry, ViewRegistry
 
 
@@ -47,6 +48,21 @@ def edit_views():
 def view_of(views, context, path):
     matched = views.match(context, path, "GET")
     return matched and matched.component
+
+
+def test_register_takes_the_arguments_of_a_router():
+    """In the same order, after the class."""
+    def shout(handler):
+        return lambda *args, **kwargs: handler(*args, **kwargs).upper()
+
+    arguments = "/", ["POST"], (shout,)
+    router, views = Router(), ViewRegistry()
+    router.register(*arguments)(index)
+    views.register(Folder, *arguments)(index)
+    for found in (
+            router.get("/", "POST"), views.match(Folder(), "/", "POST")):
+        assert found.component(None, context=None) == "INDEX"
+    assert views.match(Folder(), "/", "GET") is None
 
 
 def test_view_registry_or(index_views, edit_views):
