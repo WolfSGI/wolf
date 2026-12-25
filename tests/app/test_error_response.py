@@ -66,3 +66,11 @@ def test_error_response_shared_headers():
     status, headers, body = call(HTTPError(405, headers=shared))
     assert ("set-cookie", "name=value") in headers
     assert "Content-Type" not in shared
+
+
+@pytest.mark.parametrize("error, body", (
+    (HTTPError(404), b"Nothing matches the given URI"),
+    (RuntimeError("Unexpected"), b"Server got itself in trouble"),
+))
+def test_error_response_describes_the_error(error, body):
+    assert call(error)[2] == body

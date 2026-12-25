@@ -34,11 +34,9 @@ def test_bytes_representation_bodyless():
     )
     response = app.get('/')
     assert response.status_int == 202
-    assert response.body == (
-        b'Request accepted, processing continues off-line'
-    )
+    assert response.body == b''
     assert list(response.headers.items()) == [
-        ('content-type', 'text/plain'), ('content-length', '47')]
+        ('content-type', 'text/plain'), ('content-length', '0')]
 
 
 def test_representation_with_body():

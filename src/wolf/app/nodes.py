@@ -1,4 +1,5 @@
 import sys
+from http import HTTPStatus
 from pathlib import PurePosixPath
 from abc import ABC, abstractmethod
 from collections import UserDict
@@ -22,7 +23,12 @@ def error_response(
         body: str | bytes | None = None,
         headers: HeadersT | None = None
 ) -> Response:
-    """The body is a plain text, unless the headers tell otherwise."""
+    """The body is a plain text, unless the headers tell otherwise.
+
+    Without a body, the error is described.
+    """
+    if body is None:
+        body = HTTPStatus(status).description
     # A copy: those of an exception may be shared.
     response = Response(status, body, ResponseHeaders(headers).copy())
     if (

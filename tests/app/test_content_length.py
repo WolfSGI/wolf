@@ -16,8 +16,7 @@ def call(response, method="GET"):
     # In bytes, not in characters.
     ("été", "5"),
     ("", "0"),
-    # The description of the status.
-    (None, "35"),
+    (None, "0"),
 ))
 def test_content_length_of_a_known_body(body, length):
     headers, sent = call(Response(200, body=body))

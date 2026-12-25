@@ -71,10 +71,8 @@ class ResponseProtocol(Generic[F]):
 
     def get_content(self) -> bytes | None:
         """The whole body, or None if it is a stream."""
-        if self.status in EMPTY_STATUSES:
+        if self.body is None or self.status in EMPTY_STATUSES:
             return b""
-        if self.body is None:
-            return self.status.description.encode()
         if isinstance(self.body, bytes):
             return self.body
         if isinstance(self.body, str):
