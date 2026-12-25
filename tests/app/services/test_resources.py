@@ -51,3 +51,14 @@ def test_resources_unknown_file(app, path):
     status, headers, body = call(app, path)
     assert status == "404 Not Found"
     app.resolver.resolve.assert_not_called()
+
+
+def test_resources_name_in_utf8(tmp_path):
+    (tmp_path / "été.css").write_text("a {}")
+    repository = Repository()
+    repository.add(Filestore.from_discovery("my_lib", tmp_path))
+    app = Application(resolver=Mock())
+    app.use(ResourceManager(repository, "/static"))
+    status, headers, body = call(app, "/static/my_lib/%C3%A9t%C3%A9.css")
+    assert status == "200 OK"
+    assert body == b"a {}"

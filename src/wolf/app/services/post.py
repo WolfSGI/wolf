@@ -4,7 +4,7 @@ import structlog
 from collections import deque
 from pathlib import Path
 from contextlib import contextmanager
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from email.mime.multipart import MIMEMultipart
 from email.mime.application import MIMEApplication
 from email.mime.text import MIMEText
@@ -26,7 +26,7 @@ class Mailman(deque[Message]):
             subject: str,
             text: str,
             html: str | None = None,
-            files: list[str | Path | IOBase] | None = None
+            files: Mapping[str, str | Path | IOBase] | None = None
     ):
         msg = MIMEMultipart("alternative")
         msg["From"] = origin
@@ -45,15 +45,16 @@ class Mailman(deque[Message]):
 
         if files:
             for name, f in files.items():
-                if isinstance(f, str):
-                    with open(f, "rb") as fd:
-                        part = MIMEApplication(fd.read(), Name=name)
-                elif isinstance(f, Path):
-                    with f.open("rb") as fd:
-                        part = MIMEApplication(fd.read(), Name=name)
+                if isinstance(f, (str, Path)):
+                    data = Path(f).read_bytes()
                 elif isinstance(f, IOBase):
-                    part = MIMEApplication(f.read(), Name=name)
-                part["Content-Disposition"] = f'attachment; filename="{name}"'
+                    data = f.read()
+                else:
+                    raise TypeError(
+                        f"{name!r} is a path or a file, not {type(f)!r}.")
+                part = MIMEApplication(data, Name=name)
+                part.add_header(
+                    "Content-Disposition", "attachment", filename=name)
                 msg.attach(part)
 
         return msg

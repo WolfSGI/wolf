@@ -23,7 +23,7 @@ class BaseAuthenticator(Installable, Authenticator):
     sources: dict[str, Source]
 
     def __init__(self, sources: t.Mapping[str, Source] | None = None):
-        self.sources = Container(sources is not None and sources or {})
+        self.sources = Container(sources or {})
 
     def install(self, application):
         application.services.register_value(Authenticator, self)
@@ -59,8 +59,11 @@ class BaseAuthenticator(Installable, Authenticator):
 
         logger.info('Authentication initiated.')
         if (info := self.get_stored_info(request)) is not None:
-            source = self.sources[info['source_id']]
-            if Getter in source:
+            source = self.sources.get(info['source_id'])
+            if source is None:
+                # The session can be older than the current configuration.
+                logger.warning(f"Source {info['source_id']} is unknown.")
+            elif Getter in source:
                 bound = source.bind(request=request)
                 action = bound.get(Getter)
                 user = action.get(info['user_id'])
@@ -74,7 +77,7 @@ class BaseAuthenticator(Installable, Authenticator):
 
         return None
 
-    def get_stored_info(self, request) -> AuthenticationInfo:
+    def get_stored_info(self, request) -> AuthenticationInfo | None:
         pass
 
     def forget(self, request) -> None:
@@ -92,7 +95,8 @@ class SessionAuthenticator(BaseAuthenticator):
         self.user_key = user_key
         super().__init__(sources=sources)
 
-    def get_stored_info(self, request: Request) -> AuthenticationInfo:
+    def get_stored_info(
+            self, request: Request) -> AuthenticationInfo | None:
         session = request.get(Session)
         return session.get(self.user_key, None)
 

@@ -17,11 +17,13 @@ class SessionMessages:
         self.session = session
         self.key = key
 
-    def __iter__(self) -> t.Iterable[Message]:
+    def __iter__(self) -> t.Iterator[Message]:
         if self.key in self.session:
             while self.session[self.key]:
-                yield Message(**self.session[self.key].pop(0))
+                message = self.session[self.key].pop(0)
+                # Before giving it: the loop can be left at any time.
                 self.session.save()
+                yield Message(**message)
 
     def add(self, body: str, type: str = "info"):
         if self.key in self.session:

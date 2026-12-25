@@ -1,5 +1,6 @@
 from pathlib import PurePosixPath
 from html_resources.store import Repository
+from kettu.headers import parse_wsgi_path
 from wolf.app.nodes import Node, error_response
 from wolf.app.render.html import BoundResources
 from wolf.app.response import Response, FileWrapperResponse
@@ -23,7 +24,8 @@ class ResourceManager(Installable, Node):
 
     def resolve(self, environ):
         try:
-            info = self.repository.match(environ["PATH_INFO"].lstrip("/"))
+            path = parse_wsgi_path(environ["PATH_INFO"])
+            info = self.repository.match(path.lstrip("/"))
         except KeyError:
             return error_response(404)
 

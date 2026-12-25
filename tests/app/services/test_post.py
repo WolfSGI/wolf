@@ -1,5 +1,6 @@
 import pytest
 from collections import deque
+from io import BytesIO
 from unittest.mock import Mock
 from webtest.app import TestRequest as EnvironBuilder
 from kettu.exceptions import HTTPError
@@ -76,3 +77,35 @@ def test_post_office_failure(tmp_path):
     start_response = Mock()
     app(EnvironBuilder.blank("/").environ, start_response)
     assert start_response.call_args.args[0] == "500 Internal Server Error"
+
+
+def test_mailman_files(tmp_path):
+    path = tmp_path / "file.txt"
+    path.write_bytes(b"content")
+    message = Mailman.create_message(
+        origin='test@test.com',
+        targets=['toto@test.com'],
+        subject="My subject",
+        text="This is some test",
+        files={
+            "path.txt": path, "string.txt": str(path),
+            "é\".txt": BytesIO(b"content")
+        }
+    )
+    _, *parts = message.get_payload()
+    assert [part.get_filename() for part in parts] == [
+        "path.txt", "string.txt", "é\".txt"]
+    for part in parts:
+        assert part.get_content_disposition() == "attachment"
+        assert part.get_payload(decode=True) == b"content"
+
+
+def test_mailman_unknown_file():
+    with pytest.raises(TypeError, match="'b.txt' is a path or a file"):
+        Mailman.create_message(
+            origin='test@test.com',
+            targets=['toto@test.com'],
+            subject="My subject",
+            text="This is some test",
+            files={"a.txt": BytesIO(b"content"), "b.txt": b"content"}
+        )

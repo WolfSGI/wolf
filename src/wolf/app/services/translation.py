@@ -56,7 +56,7 @@ class TranslationService(Installable):
         if locale is None:
             # fallback
             locale = Locale(self.accepted_languages[0])
-            logger.warn(f'locale was not found. Using Fallback: {locale}.')
+            logger.warning(f'locale was not found. Using Fallback: {locale}.')
         return Translator(
             self.translations,
             self.default_domain,
