@@ -1,4 +1,5 @@
 from typing import Protocol, Any
+from urllib.parse import quote
 from wrapt import ObjectProxy
 from wolf.abc.request import RequestProtocol
 from wolf.abc.response import ResponseProtocol
@@ -31,6 +32,17 @@ class Located(ObjectProxy):
             self.__path__ = parent.__path__ + path
         else:
             self.__path__ = path
+
+
+def located_path(context: Any) -> str:
+    """The path of a context, as it is written in a URL.
+
+    What is not located is the root: its path is empty.
+    """
+    if type(context) is not Located:
+        return ""
+    # It was decoded, like the path of the request it comes from.
+    return quote(context.__path__)
 
 
 class Extra(dict):

@@ -1,4 +1,5 @@
 import pytest
+from urllib.parse import quote
 from webtest.app import TestRequest as EnvironBuilder
 from wolf.abc.resolvers.traversing import PublicationRoot
 from wolf.app import Application
@@ -47,6 +48,37 @@ def test_url_for_a_context():
 
     assert get_url(app, "/folders/1") == (
         "http://localhost/prefix/folders/1 http://localhost/prefix/folders/2")
+
+
+NAMES = ("a b?c#d", "100%", "%20", "été", "a:b@c")
+
+
+def follow(app, url):
+    """Go to a URL that `get_url` gave: the server decodes its path."""
+    return get_url(app, url.removeprefix("http://localhost/prefix"))
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_url_for_a_context_leads_to_it(name):
+    app = Application(resolver=TrajectResolver())
+
+    @app.resolver.contexts.register(object, "/folders/{id}")
+    def get_folder(request, parent, *, id) -> Folder:
+        folder = Folder()
+        folder.id = id
+        return folder
+
+    @app.resolver.views.register(Folder, "/", name="view")
+    def view(request, *, context):
+        return Response(200, body=request.url_for(context, "view"))
+
+    @app.resolver.views.register(Folder, "/id", name="id")
+    def show_id(request, *, context):
+        return Response(200, body=context.id)
+
+    url = get_url(app, f"/folders/{quote(name)}")
+    assert follow(app, url) == url
+    assert follow(app, f"{url}/id") == name
 
 
 def test_url_for_an_unknown_route():

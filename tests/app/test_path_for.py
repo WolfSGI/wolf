@@ -73,6 +73,34 @@ def test_traject_path_for_the_source(resolver, locate):
         resolver.path_for(folder, "page")
 
 
+@pytest.mark.parametrize("folder_id, encoded", (
+    ("a b?c#d", "a%20b%3Fc%23d"),
+    ("100%", "100%25"),
+    # The name really is "%20": it is not a space that was already encoded.
+    ("%20", "%2520"),
+    ("été", "%C3%A9t%C3%A9"),
+))
+def test_traject_path_for_encodes_the_context(
+        resolver, locate, folder_id, encoded):
+    folder = locate(f"/folders/{folder_id}")
+    document = locate(f"/folders/{folder_id}/documents/{folder_id}")
+    assert folder.__path__ == f"/folders/{folder_id}"
+
+    url = f"/folders/{encoded}"
+    assert resolver.path_for(folder, "view") == url
+    assert resolver.path_for(
+        folder, "view", target=Document(), name=folder_id
+    ) == f"{url}/documents/{encoded}"
+    # Next to a document, then inside a given parent.
+    assert resolver.path_for(document, "view") == f"{url}/documents/{encoded}"
+    assert resolver.path_for(
+        document, "view", target=Document(), name="b"
+    ) == f"{url}/documents/b"
+    assert resolver.path_for(
+        document, "view", target=Document(), parent=folder, name="b"
+    ) == f"{url}/documents/b"
+
+
 def test_traject_path_for_a_child(resolver, locate):
     folder = locate("/folders/1")
     assert resolver.path_for(

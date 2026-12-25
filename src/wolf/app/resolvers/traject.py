@@ -7,7 +7,8 @@ from wolf.abc.resolvers import URIResolver
 from wolf.abc.resolvers.routing import routing_error
 from wolf.abc.resolvers.traject import (
     ContextNotFound, ContextRegistry, ViewRegistry)
-from wolf.abc.resolvers import Located, Params, Extra
+from wolf.abc.resolvers import (
+    Located, Params, Extra, located_path)
 
 
 logger = structlog.get_logger("wolf.app.resolvers")
@@ -93,8 +94,7 @@ class TrajectResolver(URIResolver):
             raise LookupError(
                 f"No path found: {source!r} and {target!r} are not located.")
 
-        root_path = PathFragment(
-            start.__path__ if type(start) is Located else '/')
+        root_path = PathFragment(located_path(start))
         factory_path = ''
         if parent is not None or start is not target:
             traversal_path = self.contexts.reverse(
