@@ -1,3 +1,7 @@
+from unittest.mock import Mock
+from webtest.app import TestRequest as EnvironBuilder
+from wolf.app import Application
+from wolf.app.response import Response
 from wolf.app.events import Events, Lifecycle
 from blinker import NamedSignal, Namespace
 
@@ -32,3 +36,56 @@ def test_events_mapping():
         'on_error': some_signal
     })
     assert events.lifecycle.on_error is some_signal
+
+
+def test_events_and_services():
+    """What the documentation of `Lifecycle` tells about them."""
+    class Database:
+        pass
+
+    seen = []
+
+    def can_use_the_services(request):
+        try:
+            return isinstance(request.get(Database), Database)
+        except RuntimeError:
+            return False
+
+    def middleware(handler):
+        def wrapper(request):
+            seen.append(("middleware", can_use_the_services(request)))
+            requests.append(request)
+            return handler(request)
+        return wrapper
+
+    requests = []
+    views = {"/": lambda request: Response.html("")}
+    app = Application(
+        resolver=Mock(resolve=lambda request: views[request.path](request)),
+        middlewares=(middleware,))
+    app.services.register_factory(Database, Database)
+
+    def on_request(sender, request):
+        assert sender is app
+        seen.append(("on_request", can_use_the_services(request)))
+
+    def on_response(sender, response):
+        assert sender is app
+        seen.append(("on_response", can_use_the_services(requests[-1])))
+
+    def on_error(sender, exc_info):
+        assert sender is app
+        seen.append(("on_error", can_use_the_services(requests[-1])))
+
+    app.events.lifecycle.on_request.connect(on_request)
+    app.events.lifecycle.on_response.connect(on_response)
+    app.events.lifecycle.on_error.connect(on_error)
+
+    b"".join(app(EnvironBuilder.blank("/").environ, Mock()))
+    assert seen == [
+        ("on_request", False), ("middleware", True), ("on_response", True)]
+
+    seen.clear()
+    b"".join(app(EnvironBuilder.blank("/missing").environ, Mock()))
+    assert seen == [
+        ("on_request", False), ("middleware", True), ("on_error", False)]

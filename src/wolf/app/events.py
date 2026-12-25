@@ -3,6 +3,30 @@ from blinker import NamedSignal, Namespace
 
 
 class Lifecycle(NamedTuple):
+    """What an application announces. It is the sender of each signal.
+
+    - `on_init`: before the first request. It is not sent by wolf, but by the
+      code that starts the server: `on_init.send(application)`.
+    - `on_request`: a request was created. Its services are not open yet:
+      `request.get` can't be used.
+    - `on_response`: the view and the middlewares gave a response. The
+      services are still open: an error here prevents them from being saved.
+    - `on_error`: an unexpected error became a 500. The services are closed.
+      A `HTTPError` is an answer, it is not announced.
+
+    To use the services before or after a view, write a middleware. It runs
+    while they are open::
+
+        def audit(handler):
+            def audited(request, *args, **kwargs):
+                request.get(Session).add(Visit(path=request.path))
+                return handler(request, *args, **kwargs)
+            return audited
+
+        Application(resolver=resolver, middlewares=(audit,))
+
+    Listed after `HTTPSession`, it also has the HTTP session and the user.
+    """
     on_init: NamedSignal
     on_request: NamedSignal
     on_response: NamedSignal
