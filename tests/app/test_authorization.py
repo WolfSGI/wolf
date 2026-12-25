@@ -48,6 +48,29 @@ def test_login_url():
     assert call(no_anonymous, "/login2") == "redirect to /root/login"
 
 
+def test_protected_login_in_several_steps():
+    """Everything is protected: the login must not redirect to itself."""
+    protected = Protected(
+        protected_urls={"/", "/login/keys"}, login_url="/login")
+    # A protected URL does not close what is under the login page.
+    for path in ("/login", "/login/", "/./login", "/login/step1",
+                 "/login/step2/confirm", "/login/keys"):
+        assert call(protected, path) == "OK", path
+    for path in ("/", "/login2", "/loginstep1", "/admin", "/admin/login"):
+        assert call(protected, path) == "redirect to /root/login", path
+        assert call(protected, path, Mock(spec=User)) == "OK", path
+
+
+@pytest.mark.parametrize("login_url, is_open", (
+    ("/", True), ("///", True), ("/login", False), (None, False)))
+def test_protected_warning_when_the_whole_site_is_open(login_url, is_open):
+    with capture_logs() as logs:
+        protected = Protected(
+            protected_urls={"/admin"}, login_url=login_url)
+    assert [log["log_level"] for log in logs] == ["warning"] * is_open
+    assert (call(protected, "/admin") == "OK") is is_open
+
+
 def test_several_urls():
     urls = {"/a", "/b/c", "/d/"}
     protected = Protected(protected_urls=urls)

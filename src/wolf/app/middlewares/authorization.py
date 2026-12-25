@@ -63,20 +63,32 @@ class NoAnonymous:
 
 @dataclass(kw_only=True)
 class Protected:
-    """Only what is under the protected URLs needs a user."""
+    """Only what is under the protected URLs needs a user.
+
+    The login page is open, and so is what is under it, for a login in several
+    steps. This comes first: a protected URL under the login page is open, and
+    `login_url="/"` opens the whole site. This is accepted, with a warning.
+    """
     protected_urls: set[str] = field(default_factory=set)
     login_url: str | None = None
 
     def __post_init__(self):
         self.protected = frozenset(
             PurePosixPath(url) for url in self.protected_urls)
+        self.unprotected = frozenset(
+            () if self.login_url is None else (PurePosixPath(self.login_url),))
+        if is_under("/", self.unprotected):
+            logger.warning(
+                "Protected has '/' as its login URL: the whole site is open "
+                "to anyone.")
 
     def __call__(self, handler):
         @wraps(handler)
         def checker(
                 request: RequestProtocol, *args, **kwargs
         ) -> ResponseProtocol:
-            if is_under(request.path, self.protected):
+            if (is_under(request.path, self.protected)
+                    and not is_under(request.path, self.unprotected)):
                 refusal = refuse_anonymous(request, self.login_url)
                 if refusal is not None:
                     return refusal
