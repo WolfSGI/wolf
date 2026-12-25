@@ -3,6 +3,17 @@ from kettu.headers import parse_list_header, parse_host
 from wolf.wsgi.types import WSGICallable, WSGIEnviron, StartResponse
 
 
+# What the server gave, kept before it is replaced.
+CANONICAL = (
+    "REMOTE_ADDR",
+    "wsgi.url_scheme",
+    "HTTP_HOST",
+    "SERVER_NAME",
+    "SERVER_PORT",
+    "SCRIPT_NAME",
+)
+
+
 class ProxyMiddleware:
 
     def __init__(
@@ -33,21 +44,8 @@ class ProxyMiddleware:
         self, environ: WSGIEnviron, start_response: StartResponse
     ) -> t.Iterable[bytes]:
 
-        orig_remote_addr = environ.get("REMOTE_ADDR")
-        orig_wsgi_url_scheme = environ.get("wsgi.url_scheme")
-        orig_http_host = environ.get("HTTP_HOST")
-        environ.update(
-            {
-                "proxymiddleware.canonical": {
-                    "REMOTE_ADDR": orig_remote_addr,
-                    "wsgi.url_scheme": orig_wsgi_url_scheme,
-                    "HTTP_HOST": orig_http_host,
-                    "SERVER_NAME": environ.get("SERVER_NAME"),
-                    "SERVER_PORT": environ.get("SERVER_PORT"),
-                    "SCRIPT_NAME": environ.get("SCRIPT_NAME"),
-                }
-            }
-        )
+        environ["proxymiddleware.canonical"] = {
+            name: environ.get(name) for name in CANONICAL}
 
         x_for = self.get_value(self.x_for, environ.get("HTTP_X_FORWARDED_FOR"))
         if x_for:
@@ -62,16 +60,19 @@ class ProxyMiddleware:
         x_host = self.get_value(
             self.x_host, environ.get("HTTP_X_FORWARDED_HOST"))
         if x_host:
-            environ["HTTP_HOST"] = environ["SERVER_NAME"] = x_host
-            environ["SERVER_NAME"], environ["SERVER_PORT"] = (
-                parse_host(x_host))
+            environ["HTTP_HOST"] = x_host
+            environ["SERVER_NAME"], port = parse_host(x_host)
+            if port is None:
+                port = 443 if environ.get("wsgi.url_scheme") == "https" else 80
+            # Always a string: see the PEP 3333.
+            environ["SERVER_PORT"] = str(port)
 
         x_port = self.get_value(
             self.x_port, environ.get("HTTP_X_FORWARDED_PORT"))
         if x_port:
             host = environ.get("HTTP_HOST")
             if host:
-                host, port = parse_host(host)
+                host, _ = parse_host(host)
                 environ["HTTP_HOST"] = f"{host}:{x_port}"
             environ["SERVER_PORT"] = x_port
 
