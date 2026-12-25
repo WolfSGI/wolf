@@ -9,6 +9,7 @@ from kettu.headers import ContentType, Cookies, Query, parse_wsgi_path
 from kettu.request import RequestHeaders
 from wolf.utils import immutable_cached_property
 from wolf.abc.request import RequestProtocol
+from wolf.abc.resolvers import URIResolver
 from wolf.app.container import RequestContainer
 from wolf.app.parsers import parser
 from wolf.app.response import Response, FileWrapperResponse
@@ -142,6 +143,13 @@ class Request(RequestProtocol[WSGIEnviron]):
         if self.content_type is None:
             return Data()
         return parser.parse(self.body, self.content_type)
+
+    def url_for(self, /, *args, **kwargs) -> str:
+        """The whole URL of a view: see the `path_for` of the resolver."""
+        path = self.get(URIResolver).path_for(*args, **kwargs)
+        if path is None:
+            raise LookupError(f"No URL found for {args!r}.")
+        return f"{self.application_uri}{path}"
 
 
 def get_current_request(svcs_container: svcs.Container) -> Request:
