@@ -23,9 +23,7 @@ class ResourceManager(Installable, Node):
 
     def resolve(self, environ):
         try:
-            info = self.repository.match(
-                PurePosixPath(environ["PATH_INFO"].lstrip('/'))
-            )
+            info = self.repository.match(environ["PATH_INFO"].lstrip("/"))
         except KeyError:
             return error_response(404)
 

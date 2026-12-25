@@ -19,11 +19,11 @@ class BoundResources(NeededResources):
         super().__init__(*args, **kwargs)
 
     def apply(self, body: str | bytes, base_uri: str = "") -> bytes:
-        if len(self.data) == 0:
-            return body
-
         if isinstance(body, str):
             body = body.encode()
+
+        if len(self.data) == 0:
+            return body
 
         # This is not a filesystem path: joined as such, an absolute path would
         # drop the base URI, and "http://" would lose a slash.
@@ -36,10 +36,14 @@ class BoundResources(NeededResources):
                 bottom += resource.render(uri)
             else:
                 top += resource.render(uri)
+
         if top:
             body = body.replace(b"</head>", top + b"</head>", 1)
         if bottom:
-            body = body.replace(b"</body>", bottom + b"</body>", 1)
+            # The last one: a script of the page can contain "</body>".
+            before, closing, after = body.rpartition(b"</body>")
+            if closing:
+                body = before + bottom + closing + after
         return body
 
 
