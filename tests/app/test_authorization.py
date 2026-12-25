@@ -1,6 +1,7 @@
 import pytest
 from authsources.identity import User
 from kettu.exceptions import HTTPError
+from structlog.testing import capture_logs
 from unittest.mock import Mock
 from wolf.abc.identity import anonymous
 from wolf.app.middlewares.authorization import NoAnonymous, Protected
@@ -65,3 +66,24 @@ def test_several_urls():
 def test_without_urls():
     assert call(Protected(), "/admin") == "OK"
     assert call(NoAnonymous(), "/") == 401
+
+
+@pytest.mark.parametrize("options, is_open", (
+    ({"allowed_urls": {"/"}}, True),
+    ({"allowed_urls": {"/login", "///"}}, True),
+    ({"allowed_urls": {"/."}}, True),
+    ({"login_url": "/"}, True),
+    ({"allowed_urls": {"/public"}, "login_url": "/login"}, False),
+    # These ones match nothing.
+    ({"allowed_urls": {"", "//"}, "login_url": "/login"}, False),
+    ({}, False),
+))
+def test_warning_when_the_whole_site_is_open(options, is_open):
+    with capture_logs() as logs:
+        middleware = NoAnonymous(**options)
+    assert [log["log_level"] for log in logs] == ["warning"] * is_open
+
+    # Once, and not at each request. The access is what the warning says.
+    with capture_logs() as logs:
+        assert (call(middleware, "/admin") == "OK") is is_open
+    assert not logs
