@@ -36,18 +36,17 @@ class Templates(Mapping[str, template.PageTemplate]):
 
         if path:
             path = Path(path)
-
             if not path.is_absolute():
-                callerframerecord = inspect.stack()[1]
-                frame = callerframerecord[0]
-                info = inspect.getframeinfo(frame)
-                path = Path(info.filename).parent / path
+                # Relative to the module that creates the templates.
+                caller = inspect.currentframe().f_back
+                path = Path(caller.f_code.co_filename).parent / path
 
             self.register(path)
 
     def register(self, path: Path | str):
+        path = Path(path)
         for tpl in scan_templates(path, set(self.extensions.keys())):
-            name = str(tpl.relative_to(path).with_suffix("").as_posix())
+            name = tpl.relative_to(path).with_suffix("").as_posix()
             if conflict := self.registry.get(name):
                 raise KeyError(
                     f"{name!r} exists: {tpl!r} overrides {conflict!r}."

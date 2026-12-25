@@ -2,7 +2,7 @@ import wrapt
 import functools
 from wolf.rendering.ui import UI
 from wolf.app.request import Request
-from wolf.app.response import Response
+from wolf.app.response import Response, FileWrapperResponse
 from wolf.app.services.translation import Locale, Translator
 from chameleon_rs.zpt.template import PageTemplate
 
@@ -15,10 +15,11 @@ def renderer(
 ):
     @wrapt.decorator
     def rendering_wrapper(
-            wrapped, instance, args, kwargs) -> str | Response:
+            wrapped, instance, args, kwargs
+    ) -> str | Response | FileWrapperResponse:
         content = wrapped(*args, **kwargs)
 
-        if isinstance(content, Response):
+        if isinstance(content, (Response, FileWrapperResponse)):
             return content
 
         request: Request = args[0]
@@ -27,7 +28,7 @@ def renderer(
             "request": request,
             "ui": ui,
             "macros": ui.macros if ui is not None else None,
-            "view": instance or wrapped,
+            "view": wrapped if instance is None else instance,
             "context": kwargs.get("context", object()),
         }
 

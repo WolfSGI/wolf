@@ -45,7 +45,9 @@ def query_slot(econtext, name):
     request = econtext.get("request")  # mandatory.
     context = econtext.get("context", object())
     view = econtext.get("view", object())
-    ui = econtext.get("ui", request.get(UI))
+    ui = econtext.get("ui")
+    if ui is None:
+        ui = request.get(UI)
 
     found = ui.slots.lookup(request, view, context, name=name)
     if next(found, None) is None:
