@@ -64,26 +64,39 @@ class TrajectResolver(URIResolver):
             target: object | None = None,
             **namespace
     ) -> str:
-        if type(source) is Located:
-            root_path = PathFragment(source.__path__)
-        else:
-            root_path = PathFragment('/')
+        """The URL of a view of the target, or of the source without a target.
 
-        if target is not None and source.__class__ is not target.__class__:
+        The variables are those of the contexts, from the source to the
+        target, then those of the view. The others are put in the query.
+
+        A target of the same class as the source is a sibling: the variables
+        start from their parent. If it was located, it has its own path.
+        """
+        if target is None or target is source:
+            target = start = source
+        elif target.__class__ is not source.__class__:
+            start = source
+        elif type(target) is Located:
+            start = target
+        elif type(source) is Located:
+            start = source.__parent__
+        else:
+            raise LookupError(
+                f"No path found: {source!r} and {target!r} are not located.")
+
+        root_path = PathFragment(
+            start.__path__ if type(start) is Located else '/')
+        factory_path = ''
+        if start is not target:
             traversal_path = self.contexts.reverse(
-                target.__class__,
-                source.__class__
-            )
+                target.__class__, start.__class__)
+            factory_path, namespace = RouteURL.from_path(
+                traversal_path).resolve(namespace, qstring=False)
 
-            factory_path, unmatched = RouteURL.from_path(
-                traversal_path
-            ).resolve(namespace, qstring=False)
-        else:
-            factory_path = ''
-            unmatched = {}
-            target = source
-
-        view_path = self.views.route_for(target, name, **unmatched)
+        view_path = self.views.route_for(target, name, **namespace)
+        if view_path is None:
+            raise LookupError(
+                f"No view is named {name!r} for {target.__class__!r}.")
         return '/' + (root_path / factory_path / view_path)
 
     def __or__(self, other: "TrajectResolver") -> "TrajectResolver":

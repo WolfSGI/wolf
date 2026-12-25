@@ -1,3 +1,5 @@
+import pytest
+from wolf.abc.resolvers import Located
 from wolf.app.resolvers.routing import RouteResolver
 from wolf.app.resolvers.traject import TrajectResolver
 
@@ -42,3 +44,81 @@ def test_traject_resolver_path_for():
     assert resolver.path_for(
         root, "edit", target=Document(), folder_id=1, name="a b"
     ) == "/folders/1/documents/a%20b/edit"
+
+
+@pytest.fixture
+def resolver():
+    resolver = TrajectResolver()
+    resolver.contexts.register(object, "/folders/{folder_id}")(get_folder)
+    resolver.contexts.register(Folder, "/documents/{name}")(get_document)
+    resolver.views.register(Folder, "/", name="view")(view)
+    resolver.views.register(Folder, "/page/{number}", name="page")(view)
+    resolver.views.register(Document, "/", name="view")(view)
+    return resolver
+
+
+@pytest.fixture
+def locate(resolver):
+    root = object()
+    return lambda path: resolver.contexts.resolve(root, path, "GET", None)[0]
+
+
+def test_traject_path_for_the_source(resolver, locate):
+    folder = locate("/folders/1")
+    assert resolver.path_for(folder, "view") == "/folders/1"
+    assert resolver.path_for(folder, "view", target=folder) == "/folders/1"
+    assert resolver.path_for(folder, "page", number=2) == "/folders/1/page/2"
+    assert resolver.path_for(folder, "view", sort="a") == "/folders/1/?sort=a"
+    with pytest.raises(KeyError, match="number"):
+        resolver.path_for(folder, "page")
+
+
+def test_traject_path_for_a_child(resolver, locate):
+    folder = locate("/folders/1")
+    assert resolver.path_for(
+        folder, "view", target=Document(), name="a"
+    ) == "/folders/1/documents/a"
+    # The same if it is located.
+    assert resolver.path_for(
+        folder, "view", target=locate("/folders/1/documents/a"), name="a"
+    ) == "/folders/1/documents/a"
+
+
+def test_traject_path_for_the_same_class(resolver, locate):
+    folder = locate("/folders/1")
+    assert resolver.path_for(
+        folder, "view", target=Folder(), folder_id=2) == "/folders/2"
+    assert resolver.path_for(
+        folder, "page", target=Folder(), folder_id=2, number=3
+    ) == "/folders/2/page/3"
+    assert resolver.path_for(
+        folder, "view", target=locate("/folders/2")) == "/folders/2"
+
+    # The parent is located too.
+    document = locate("/folders/1/documents/a")
+    assert resolver.path_for(
+        document, "view", target=Document(), name="b"
+    ) == "/folders/1/documents/b"
+
+    with pytest.raises(LookupError, match="not located"):
+        resolver.path_for(Folder(), "view", target=Folder(), folder_id=2)
+
+
+def test_traject_path_for_a_nested_class(resolver, locate):
+    """A folder of a folder: the parent has the same class too."""
+    def get_subfolder(request, folder, *, sub_id) -> Folder:
+        return Folder()
+
+    resolver.contexts.register(Folder, "/sub/{sub_id}")(get_subfolder)
+    folder = locate("/folders/1/sub/2")
+    assert type(folder.__parent__) is Located
+    assert resolver.path_for(
+        folder, "view", target=Folder(), sub_id=3) == "/folders/1/sub/3"
+
+
+def test_traject_path_for_unknown_view(resolver, locate):
+    folder = locate("/folders/1")
+    for target in (None, Folder(), Document()):
+        with pytest.raises(LookupError, match="No view is named 'veiw'"):
+            resolver.path_for(
+                folder, "veiw", target=target, folder_id=2, name="a")

@@ -107,8 +107,6 @@ class ContextRegistry(TypedRouter):
 
         # To keep track of previously visited nodes
         previous_nodes = {node1}
-        if node1 == node2:
-            return path_list[0]
 
         while path_index < len(path_list):
             current_path = path_list[path_index]
