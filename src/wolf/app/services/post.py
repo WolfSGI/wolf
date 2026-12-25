@@ -10,6 +10,7 @@ from email.mime.application import MIMEApplication
 from email.mime.text import MIMEText
 from email.message import Message
 from mailbox import Maildir
+from wolf.app.container import Phase, closing
 from wolf.app.pluggability import Installable
 
 
@@ -74,6 +75,7 @@ class PostOffice(Installable):
         application.services.register_factory(
             Mailman, self.mailer, suppress_context_exit=False)
 
+    @closing(Phase.AFTER_COMMIT)
     @contextmanager
     def mailer(self) -> Iterator[Mailman]:
         mailman = Mailman()

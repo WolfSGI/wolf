@@ -10,6 +10,7 @@ from kettu.exceptions import HTTPError
 from kettu import headers
 from wolf.utils import immutable_cached_property
 from wolf.abc.request import RequestProtocol
+from wolf.app.container import RequestContainer
 from wolf.app.parsers import parser
 from wolf.app.response import Response, FileWrapperResponse
 from wolf.wsgi.types import WSGIEnviron
@@ -92,7 +93,7 @@ class Request(RequestProtocol[WSGIEnviron]):
             if service not in registry:
                 registry.register_factory(service, factory)
 
-        with svcs.Container(registry) as context:
+        with RequestContainer(registry) as context:
             context.register_local_value(Request, self)
             self.context = context
             yield self

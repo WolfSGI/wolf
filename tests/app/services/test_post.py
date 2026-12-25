@@ -55,3 +55,24 @@ def test_post_office(tmp_path, error, status, sent):
     app(EnvironBuilder.blank("/").environ, start_response)
     assert start_response.call_args.args[0] == status
     assert len(office.mailbox) == sent
+
+
+def test_post_office_failure(tmp_path):
+    """The client is told when the messages could not be sent."""
+    def view(request):
+        request.get(Mailman).post(
+            origin='test@test.com',
+            targets=['toto@test.com'],
+            subject="My subject",
+            text="This is some test"
+        )
+        return Response(200)
+
+    app = Application(resolver=Mock(resolve=view))
+    office = PostOffice(tmp_path / "mail")
+    office.mailbox.add = Mock(side_effect=OSError("No space left."))
+    app.use(office)
+
+    start_response = Mock()
+    app(EnvironBuilder.blank("/").environ, start_response)
+    assert start_response.call_args.args[0] == "500 Internal Server Error"
