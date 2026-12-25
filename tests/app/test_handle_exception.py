@@ -10,6 +10,7 @@ from structlog.testing import capture_logs
 from webtest.app import TestRequest as EnvironBuilder
 from kettu.exceptions import HTTPError
 from wolf.app import Application
+from wolf.app.nodes import Mapping, Node
 
 
 SECRET = "could not connect to postgres://admin:secret@db"
@@ -116,3 +117,39 @@ def test_handle_exception_ignores_http_errors(app):
     # They are meant for the client.
     app.resolver.resolve = Mock(side_effect=HTTPError(403, "Not yours."))
     assert call(app) == ("403 Forbidden", b"Not yours.", [])
+
+
+class Failing(Node):
+    def resolve(self, environ):
+        fail()
+
+
+class LettingThrough(Failing):
+    def handle_exception(self, exc_info, environ):
+        return None
+
+
+def places(app, node):
+    """Where a node can be: alone, in a mapping, or in an application."""
+    app.sinks["/"] = node
+    return node, Mapping({"/": node}), app
+
+
+def test_handle_exception_of_a_node(app):
+    for place in places(app, Failing()):
+        status, body, (log,) = call(place)
+        assert status == "500 Internal Server Error"
+        assert body == HTTPStatus.INTERNAL_SERVER_ERROR.description.encode()
+        assert str(log["event"]) == SECRET
+        assert log["exc_info"][0] is RuntimeError
+
+
+def test_handle_exception_let_through(app):
+    for place in places(app, LettingThrough()):
+        with pytest.raises(RuntimeError, match=SECRET):
+            call(place)
+
+
+def test_handle_exception_of_a_node_ignores_http_errors(app):
+    # There is nothing in it.
+    assert call(Mapping())[::2] == ("404 Not Found", [])

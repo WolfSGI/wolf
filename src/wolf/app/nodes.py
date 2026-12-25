@@ -1,4 +1,5 @@
 import sys
+import structlog
 from http import HTTPStatus
 from pathlib import PurePosixPath
 from abc import ABC, abstractmethod
@@ -10,6 +11,9 @@ from wolf.app.response import Response
 from wolf.wsgi.types import (
     WSGICallable, WSGIEnviron, StartResponse, ExceptionInfo
 )
+
+
+logger = structlog.get_logger("wolf.app.nodes")
 
 
 # In the environ, the headers to add to an error that becomes a response. A
@@ -50,10 +54,14 @@ class Node(ABC, WSGICallable):
             exc_info: ExceptionInfo,
             environ: WSGIEnviron
     ) -> WSGICallable | None:
-        """This method handles exceptions happening while the
-        application is trying to render/process/interpret the request.
+        """Log an unexpected error, and answer with a 500.
+
+        The client is not told about the error. Override it to answer
+        something else, or to return None: the error is then raised again, for
+        the node or the server that called this one.
         """
-        pass
+        logger.critical(exc_info[1], exc_info=exc_info)
+        return error_response(500)
 
     def __call__(self, environ: WSGIEnviron, start_response: StartResponse):
         wsgicallable = None
