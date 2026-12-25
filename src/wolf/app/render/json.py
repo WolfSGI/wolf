@@ -1,15 +1,15 @@
 import wrapt
-from wolf.app.response import Response, FileWrapperResponse
+from wolf.app.response import Response
 
 
 @wrapt.decorator
 def json(
         wrapped, instance, args, kwargs
-) -> Response | FileWrapperResponse:
+) -> Response:
     request = args[0]
     content = wrapped(*args, **kwargs)
 
-    if isinstance(content, (Response, FileWrapperResponse)):
+    if isinstance(content, Response):
         return content
 
     if not isinstance(content, (dict, list)):

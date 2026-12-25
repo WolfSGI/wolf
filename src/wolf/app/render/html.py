@@ -4,7 +4,7 @@ from pathlib import PurePosixPath
 from typing import Sequence
 from functools import partial
 from wolf.rendering.ui import UI
-from wolf.app.response import Response, FileWrapperResponse
+from wolf.app.response import Response
 from html_resources.resources import Resource
 from html_resources.needed import NeededResources
 
@@ -51,10 +51,10 @@ def html(func=None, *, resources: Sequence[Resource] | None = None):
     @wrapt.decorator
     def html_wrapper(
             wrapped, instance, args, kwargs
-    ) -> Response | FileWrapperResponse:
+    ) -> Response:
         content = wrapped(*args, **kwargs)
 
-        if isinstance(content, (Response, FileWrapperResponse)):
+        if isinstance(content, Response):
             return content
 
         if not isinstance(content, str):

@@ -1,7 +1,7 @@
 from typing import Protocol, Any
 from wrapt import ObjectProxy
 from wolf.abc.request import RequestProtocol
-from wolf.abc.response import ResponseProtocol, FileResponseProtocol
+from wolf.abc.response import ResponseProtocol
 
 
 class APIView:
@@ -43,7 +43,5 @@ class Params(dict):
 
 class URIResolver(Protocol):
 
-    def resolve(
-            self, request: RequestProtocol
-    ) -> ResponseProtocol | FileResponseProtocol:
+    def resolve(self, request: RequestProtocol) -> ResponseProtocol:
         raise NotImplementedError("this method needs to be overridden.")

@@ -3,7 +3,8 @@ from pathlib import Path
 from collections.abc import Callable, Iterable, Iterator
 from wsgiref.util import FileWrapper
 from kettu.constants import EMPTY_STATUSES
-from wolf.abc.response import ResponseProtocol, FileResponseProtocol
+from kettu.types import HeadersT, HTTPCode
+from wolf.abc.response import ResponseProtocol
 from wolf.wsgi.types import WSGIEnviron, WSGICallable, StartResponse, Finisher
 
 
@@ -54,22 +55,59 @@ class Response(WSGICallable, ResponseProtocol[Finisher]):
         return ClosingBody((content,) if content else (), self.close)
 
 
-class FileWrapperResponse(WSGICallable, FileResponseProtocol):
+class FileWrapperResponse(Response):
+    """A file, that the server may send by itself."""
 
-    def __call__(self, environ: WSGIEnviron, start_response: StartResponse):
-        status = f"{self.status.value} {self.status.phrase}"
-        start_response(status, list(self.headers.items()))
-        if environ.get("REQUEST_METHOD") == "HEAD":
-            return ()
+    body: Path | BytesIO
 
-        if isinstance(self.file_, Path):
-            filelike = self.file_.open("rb")
-        elif isinstance(self.file_, BytesIO):
-            filelike = self.file_
-        else:
-            raise TypeError(
-                "Response file should be a Path or a BytesIO object.")
+    def __init__(
+            self,
+            body: Path | BytesIO,
+            status: HTTPCode = 200,
+            headers: HeadersT | None = None,
+            *,
+            block_size: int = 4096
+    ):
+        super().__init__(status, body, headers)
+        self.block_size = block_size
 
-        # The one of the server is optional.
-        file_wrapper = environ.get('wsgi.file_wrapper', FileWrapper)
-        return file_wrapper(filelike, self.block_size)
+    def get_size(self) -> int:
+        if isinstance(self.body, Path):
+            return self.body.stat().st_size
+        if isinstance(self.body, BytesIO):
+            return self.body.getbuffer().nbytes - self.body.tell()
+        raise TypeError("Response file should be a Path or a BytesIO object.")
+
+    def __call__(
+        self, environ: WSGIEnviron, start_response: StartResponse
+    ) -> Iterable[bytes]:
+        # The file comes first: if it is missing, the server can still answer
+        # something else.
+        headers = list(self.headers.items())
+        is_empty = self.status in EMPTY_STATUSES
+        if not is_empty and "Content-Length" not in self.headers:
+            headers.append(("content-length", str(self.get_size())))
+        blocks = None
+        if not is_empty and environ.get("REQUEST_METHOD") != "HEAD":
+            file = self.body
+            if isinstance(file, Path):
+                file = file.open("rb")
+            # The one of the server is optional.
+            file_wrapper = environ.get('wsgi.file_wrapper', FileWrapper)
+            blocks = file_wrapper(file, self.block_size)
+
+        start_response(f"{self.status.value} {self.status.phrase}", headers)
+        if blocks is None:
+            return ClosingBody((), self.close)
+        if not self._finishers:
+            # As it is: the server recognizes its own wrapper.
+            return blocks
+
+        def close():
+            try:
+                if hasattr(blocks, "close"):
+                    blocks.close()
+            finally:
+                self.close()
+
+        return ClosingBody(blocks, close)

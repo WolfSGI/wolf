@@ -3,7 +3,7 @@ from html_resources.store import Repository
 from kettu.headers import parse_wsgi_path
 from wolf.app.nodes import Node, error_response
 from wolf.app.render.html import BoundResources
-from wolf.app.response import Response, FileWrapperResponse
+from wolf.app.response import FileWrapperResponse
 from wolf.app.pluggability import Installable
 
 
@@ -33,7 +33,4 @@ class ResourceManager(Installable, Node):
             "Content-Length": str(info.size),
             "Content-Type": info.content_type,
         }
-        if environ["REQUEST_METHOD"] == "HEAD":
-            return Response(200, headers=headers)
-
         return FileWrapperResponse(info.filepath, headers=headers)

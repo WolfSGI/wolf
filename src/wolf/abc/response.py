@@ -1,6 +1,4 @@
 import orjson
-from io import BytesIO
-from pathlib import Path
 from typing import Generic, TypeVar, AnyStr
 from collections.abc import Mapping, Iterable, Iterator, Callable
 from http import HTTPStatus
@@ -17,27 +15,6 @@ F = TypeVar("F", bound=Callable)
 
 
 HTML = ContentType("text/html", {"charset": "utf-8"})
-
-
-class FileResponseProtocol:
-
-    __slots__ = ("status", "block_size", "headers", "file_")
-
-    def __init__(
-            self,
-            file_: Path | BytesIO,
-            status: HTTPCode = 200,
-            block_size: int = 4096,
-            headers: HeadersT | None = None,
-    ):
-        self.status = HTTPStatus(status)
-        self.file_ = file_
-        self.headers = ResponseHeaders(headers)  # idempotent.
-        self.block_size = block_size
-
-    @property
-    def cookies(self) -> Cookies:
-        return self.headers.cookies
 
 
 class ResponseProtocol(Generic[F]):

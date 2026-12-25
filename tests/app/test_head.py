@@ -94,11 +94,14 @@ def test_head_closes_the_response(app):
     assert len(finished) == 1
 
 
-def test_head_does_not_open_the_file(app):
-    path = Path("/does/not/exist")
+def test_head_does_not_open_the_file(app, tmp_path, monkeypatch):
+    path = tmp_path / "file.txt"
+    path.write_text("content")
+    monkeypatch.setattr(Path, "open", Mock(side_effect=AssertionError))
     app.resolver.router.register("/")(
         lambda request: FileWrapperResponse(path, headers={"X-Name": "a"}))
-    assert call(app, "HEAD") == (200, {"x-name": "a"}, b"")
+    assert call(app, "HEAD") == (
+        200, {"x-name": "a", "content-length": "7"}, b"")
 
 
 def test_head_most_specific_context():
