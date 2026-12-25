@@ -25,15 +25,15 @@ def call(handler, **headers):
 @pytest.mark.parametrize('name, value, attribute, message', [
     ('HTTP_ACCEPT', 'text/html;q=9', 'accept', None),
     ('HTTP_ACCEPT_LANGUAGE', 'fr;q=9', 'accept_language', None),
-    ('HTTP_HOST', 'a b/c', 'host', b'Host is malformed.'),
-    ('HTTP_RANGE', 'bytes=5-1', 'range', b'Range is malformed.'),
+    ('HTTP_HOST', 'a b/c', 'host', b'Host: Host is malformed.'),
+    ('HTTP_RANGE', 'bytes=5-1', 'range', b'Range: Range is malformed.'),
     ('HTTP_IF_MODIFIED_SINCE', 'yesterday', 'if_modified_since',
-     b'Date is malformed.'),
-    ('CONTENT_TYPE', 'html', 'content_type', b'Content type is malformed.'),
+     b'If-Modified-Since: Date is malformed.'),
+    ('CONTENT_TYPE', 'html', 'content_type', b'Content-Type: Content type is malformed.'),
 ])
 def test_malformed_header(name, value, attribute, message):
     def handler(request):
-        getattr(request, attribute)
+        getattr(request.headers, attribute)
 
     status, body, errors = call(handler, **{name: value})
     assert status == '400 Bad Request'
@@ -69,7 +69,7 @@ def test_other_errors_are_not_client_errors():
 
 def test_valid_request():
     status, body, errors = call(
-        lambda request: Response(200, body=request.accept.negotiate(
+        lambda request: Response(200, body=request.headers.accept.negotiate(
             ['application/json', 'text/html'])),
         HTTP_ACCEPT='text/html')
     assert (status, body, errors) == ('200 OK', b'text/html', [])

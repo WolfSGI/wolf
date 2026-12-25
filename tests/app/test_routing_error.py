@@ -14,7 +14,7 @@ class Accepts:
     error = HTTPError(406, "Only JSON.", {"Vary": "Accept"})
 
     def matches(self, request):
-        return request.accept.negotiate(["application/json"]) is not None
+        return request.headers.accept.negotiate(["application/json"]) is not None
 
 
 class Refuses:

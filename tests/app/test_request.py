@@ -46,7 +46,7 @@ def test_request_authorization():
         authorization="Bearer Whatever"
     ).environ
     request = Request(environ)
-    assert request.authorization == Authorization(
+    assert request.headers.authorization == Authorization(
         scheme='bearer',
         credentials="Whatever"
     )
@@ -56,7 +56,7 @@ def test_request_authorization():
         authorization='Digest uri="/?a=b"'
     ).environ
     request = Request(environ)
-    assert request.authorization == (
+    assert request.headers.authorization == (
         'digest',
         DigestAuthParams(
             uri="/?a=b"

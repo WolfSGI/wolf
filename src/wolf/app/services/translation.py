@@ -64,7 +64,7 @@ class TranslationService(Installable):
         )
 
     def locale_factory(self, request: Request) -> Locale:
-        language = request.accept_language.negotiate(
+        language = request.headers.accept_language.negotiate(
             self.accepted_languages
         )
         return Locale(language)

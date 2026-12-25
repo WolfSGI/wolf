@@ -48,18 +48,14 @@ class CORS:
             # If a route was possible registered for OPTIONS,
             # this will override it.
             logger.debug("Cors policy crafting preflight response.")
-            origin = request.environ.get("HTTP_ORIGIN")
-            acr_method = request.environ.get(
-                "HTTP_ACCESS_CONTROL_REQUEST_METHOD")
-            acr_headers = request.environ.get(
-                "HTTP_ACCESS_CONTROL_REQUEST_HEADERS")
+            headers = request.headers
             return request.response_cls(
                 200,
                 headers=list(
                     self.policy.preflight(
-                        origin=origin,
-                        acr_method=acr_method,
-                        acr_headers=acr_headers
+                        origin=headers.origin,
+                        acr_method=headers.access_control_request_method,
+                        acr_headers=headers.access_control_request_headers
                     )
                 ),
             )
