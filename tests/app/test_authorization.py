@@ -3,7 +3,6 @@ from authsources.identity import User
 from kettu.exceptions import HTTPError
 from structlog.testing import capture_logs
 from unittest.mock import Mock
-from wolf.abc.identity import anonymous
 from wolf.app.middlewares.authorization import NoAnonymous, Protected
 
 
@@ -21,23 +20,21 @@ UNDER_ADMIN = ("/admin", "/admin/", "/admin/users", "/admin//x", "/./admin")
 ELSEWHERE = ("/", "/administrator", "/adm", "/public/admin", "/ADMIN")
 
 
-@pytest.mark.parametrize("user", (None, anonymous))
-def test_protected(user):
+def test_protected():
     middleware = Protected(protected_urls={"/admin"})
     for path in UNDER_ADMIN:
-        assert call(middleware, path, user) == 401, path
+        assert call(middleware, path) == 401, path
         assert call(middleware, path, Mock(spec=User)) == "OK", path
     for path in ELSEWHERE:
-        assert call(middleware, path, user) == "OK", path
+        assert call(middleware, path) == "OK", path
 
 
-@pytest.mark.parametrize("user", (None, anonymous))
-def test_no_anonymous(user):
+def test_no_anonymous():
     middleware = NoAnonymous(allowed_urls={"/admin"})
     for path in UNDER_ADMIN:
-        assert call(middleware, path, user) == "OK", path
+        assert call(middleware, path) == "OK", path
     for path in ELSEWHERE:
-        assert call(middleware, path, user) == 401, path
+        assert call(middleware, path) == 401, path
         assert call(middleware, path, Mock(spec=User)) == "OK", path
 
 

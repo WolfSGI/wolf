@@ -5,7 +5,6 @@ from authsources.authenticator import Authenticator
 from authsources.protocols import Challenge, Preflight, Getter
 from authsources.source import Source
 from authsources.identity import User
-from wolf.container import Container
 from wolf.app.pluggability import Installable
 from wolf.app.request import Request
 
@@ -23,7 +22,7 @@ class BaseAuthenticator(Installable, Authenticator):
     sources: dict[str, Source]
 
     def __init__(self, sources: t.Mapping[str, Source] | None = None):
-        self.sources = Container(sources or {})
+        self.sources = dict(sources or {})
 
     def install(self, application):
         application.services.register_value(Authenticator, self)
@@ -37,13 +36,13 @@ class BaseAuthenticator(Installable, Authenticator):
     def challenge(
             self, request: Request, credentials: dict
     ) -> tuple[str, User] | tuple[None, None]:
-        for source in self.sources.values():
+        for source_id, source in self.sources.items():
             if Challenge in source:
                 bound = source.bind(request=request)
                 action = bound.get(Challenge)
                 user = action.challenge(credentials)
                 if user is not None:
-                    return source.__uri__, user
+                    return source_id, user
         return None, None
 
     def identify(self, request) -> User | None:

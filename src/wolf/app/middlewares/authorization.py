@@ -4,7 +4,6 @@ from functools import wraps
 from dataclasses import dataclass, field
 from authsources.identity import User
 from kettu.exceptions import HTTPError
-from wolf.abc.identity import anonymous
 from wolf.abc.request import RequestProtocol
 from wolf.abc.response import ResponseProtocol
 
@@ -22,8 +21,7 @@ def refuse_anonymous(
         request: RequestProtocol, login_url: str | None
 ) -> ResponseProtocol | None:
     """Lead to the login page, if there is one. A known user is accepted."""
-    user = request.get(User, default=None)
-    if user is not None and user is not anonymous:
+    if request.get(User, default=None) is not None:
         return None
     if login_url is None:
         raise HTTPError(401)
