@@ -80,12 +80,12 @@ class Request(RequestProtocol[WSGIEnviron]):
             # Its services are closed, even after an error.
             self.services = None
 
-    def get(self, t: type[T], *, default=NONE_PROVIDED):
+    def get(self, cls: type[T], *, default: t.Any = NONE_PROVIDED) -> t.Any:
         if self.services is None:
             raise RuntimeError(
                 "The services are only available while a request is open.")
         try:
-            return self.services.get(t)
+            return self.services.get(cls)
         except ServiceNotFoundError:
             if default is NONE_PROVIDED:
                 raise

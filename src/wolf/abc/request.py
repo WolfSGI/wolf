@@ -1,15 +1,20 @@
+import svcs
 import urllib.parse
-from typing import TypeVar, Generic, Any
+from typing import Any, BinaryIO, Generic, TypeVar, overload
+from autorouting import MatchedRoute
 from authsources.protocols import RequestProtocol as BaseRequestProtocol
 from abc import ABC, abstractmethod
 from collections.abc import Mapping
+from kettu.datastructures import Data
 from kettu.headers import Query, Cookies, ContentType
+from kettu.request import RequestHeaders
 from wolf.abc.response import ResponseProtocol
 from wolf.utils import immutable_cached_property
 
 
 E = TypeVar("E", bound=Mapping)
 T = TypeVar('T')
+D = TypeVar('D')
 
 # Those of the RFC 3986, but the single quote: an URI ends up in a page.
 QUERY_CHARACTERS = "%/?:@!$&()*+,;="
@@ -18,9 +23,39 @@ QUERY_CHARACTERS = "%/?:@!$&()*+,;="
 class RequestProtocol(ABC, BaseRequestProtocol, Generic[E]):
     environ: E
     response_cls: type[ResponseProtocol]
+    # None if the request is not open.
+    services: svcs.Container | None
+    # None until the resolver finds it.
+    route: MatchedRoute | None
+
+    @overload
+    def get(self, cls: type[T]) -> T: ...
+
+    @overload
+    def get(self, cls: type[T], *, default: D) -> T | D: ...
 
     @abstractmethod
-    def get(self, cls: type[T], default: Any = None) -> T: ...
+    def get(self, cls: type[T], *, default: Any = ...) -> Any:
+        """A service. Without a default, a missing one is an error."""
+
+    @abstractmethod
+    def url_for(self, /, *args: Any, **kwargs: Any) -> str: ...
+
+    @property
+    @abstractmethod
+    def headers(self) -> RequestHeaders: ...
+
+    @property
+    @abstractmethod
+    def body(self) -> BinaryIO: ...
+
+    @property
+    @abstractmethod
+    def data(self) -> Data: ...
+
+    @property
+    @abstractmethod
+    def remote_addr(self) -> str: ...
 
     @property
     @abstractmethod
@@ -44,16 +79,15 @@ class RequestProtocol(ABC, BaseRequestProtocol, Generic[E]):
 
     @property
     @abstractmethod
-    def cookies(self) -> Cookies: ...
+    def cookies(self) -> Cookies | None: ...
 
     @property
     @abstractmethod
-    def content_type(self) -> ContentType: ...
+    def content_type(self) -> ContentType | None: ...
 
     @property
     @abstractmethod
-    def host(self) -> tuple[str | None, int | None]:
-        ...
+    def host(self) -> tuple[str, int | None]: ...
 
     @property
     @abstractmethod
