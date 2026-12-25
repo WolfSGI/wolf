@@ -1,4 +1,3 @@
-import structlog
 from pathlib import Path
 from dataclasses import dataclass
 from annotated_types import Len
@@ -8,8 +7,6 @@ from vernacular.translate import Translator
 from wolf.app.request import Request
 from wolf.app.pluggability import Installable
 
-
-logger = structlog.get_logger("wolf.app.services.translation")
 
 Locale = NewType("Locale", str)
 
@@ -53,10 +50,6 @@ class TranslationService(Installable):
         )
 
     def translator_factory(self, locale: Locale) -> Translator:
-        if locale is None:
-            # fallback
-            locale = Locale(self.accepted_languages[0])
-            logger.warning(f'locale was not found. Using Fallback: {locale}.')
         return Translator(
             self.translations,
             self.default_domain,
@@ -64,7 +57,8 @@ class TranslationService(Installable):
         )
 
     def locale_factory(self, request: Request) -> Locale:
+        """The language of the visitor, or the first one that is accepted."""
         language = request.headers.accept_language.negotiate(
             self.accepted_languages
         )
-        return Locale(language)
+        return Locale(language or self.accepted_languages[0])
