@@ -1,0 +1,98 @@
+# Changelog
+
+## 0.1 (unreleased)
+
+wolf has not been released yet. This tells what changed on 2026-12-25, for the
+applications made with an earlier version of the repository.
+
+### Breaking changes
+
+**Modules**
+
+- The resolvers are in `wolf.resolvers`, instead of `wolf.abc.resolvers` and
+  `wolf.app.resolvers`:
+  - `RouteResolver` and `Router` in `wolf.resolvers.routing`
+  - `TrajectResolver`, `ContextRegistry` and `ViewRegistry` in
+    `wolf.resolvers.traject`
+  - `TraversingResolver` and `Publisher` in `wolf.resolvers.traversing`
+  - `Params`, `Extra` and `Located` in `wolf.resolvers`
+- `wolf.app.render` is merged into `wolf.rendering`. Replace it in
+  `from wolf.app.render import html, json, renderer`.
+- `wolf.container` is removed.
+- `wolf.abc.identity` is removed, with its `anonymous` user. Without a user,
+  `request.get(User, default=None)` returns `None`.
+
+**Request**
+
+- `request.context` is renamed `request.services`.
+- `with request(registry)` is replaced by `with request.bind(registry)`.
+- Without its services, `request.get` raises a `RuntimeError`, instead of a
+  `NotImplementedError`.
+- `accept`, `accept_language`, `authorization`, `content_length`, `range` and
+  the `if_*` are read from `request.headers`: `request.headers.accept`. The
+  `if_*` that are missing are `None`.
+- `Request` doesn't accept `response_cls` as an argument anymore: this is an
+  attribute of the class. Give your own class to the application, with
+  `Application(request_cls=MyRequest)`.
+
+**Response**
+
+- `Response.to_json(200, data)` is replaced by `Response.json(data)`.
+- `Response.html(200, body)` is replaced by `Response.html(body)`.
+- In `Response.html`, `Response.json` and `Response.redirect`, `status` and
+  `headers` are given by name: `Response.redirect(url, status=302)`. The
+  former `code` is named `status`.
+- `Response.redirect` doesn't accept a `body` anymore, and needs a location.
+- `FileWrapperResponse` is a `Response`. Its file is in `body`, and its
+  `block_size` is given by name.
+- A response without a body is empty. It used to have the description of its
+  status.
+
+**Services**
+
+- A service that commits, or that does something that can't be undone, has to
+  tell when it is closed: `@closing(Phase.COMMIT)` or
+  `@closing(Phase.AFTER_COMMIT)` on its factory. It then receives the error of
+  the request, a `HTTPError` included, and can roll back. The others are
+  closed as if nothing had failed. See `wolf.app.container`.
+- `PostOffice` doesn't send the mails of a request that failed, a `HTTPError`
+  included. Return a response to refuse something and still send them.
+- When a service fails while it is closed, the client receives a 500. The
+  error was only logged.
+
+**Sessions and authorization**
+
+- `HTTPSession` saves the session of any response, a 4xx included. It only
+  used to save it below 400. An error still saves nothing.
+- Without a `TTL`, the session cookie lasts as long as the sessions of the
+  store, instead of one hour.
+- The session cookie is only sent to the host that gave it. Set `domain` to
+  share it with the subdomains.
+- The id of the session changes when a user logs in or out.
+- `Protected` leaves open the login page, and what is under it.
+
+**Resolvers and rendering**
+
+- `register`, in the registries of the contexts and the views, takes `methods`
+  before `pipeline`, as `Router` does.
+- A layout is called with `view` and `context` by name: its parameters must
+  have these names. Its template receives those of the page, as the templates
+  of the slots do. They don't have to be returned anymore.
+- The `resources` of `UI` are given in the order of the page, in a list. A
+  `set` raises a `TypeError`.
+- The path of a request is not decoded twice by `TraversingResolver`: `%2541`
+  is `%41`, not `A`.
+
+**Nodes**
+
+- An unexpected error in any node, like a `Mapping`, becomes a 500. It used to
+  be raised again, for the server. Override `handle_exception` to return
+  `None`, and it still is.
+
+### New features
+
+- `request.url_for` returns the URL of a view, with any resolver.
+- `TraversingResolver.path_for` is available.
+- `TrajectResolver.path_for` accepts the `parent` of the target.
+- `HTTPSession` warns when it has no `salt`: the sessions are lost at each
+  restart.
