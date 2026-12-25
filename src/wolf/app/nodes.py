@@ -12,6 +12,11 @@ from wolf.wsgi.types import (
 )
 
 
+# In the environ, the headers to add to an error that becomes a response. A
+# middleware can't do it: a service can fail after it, while it is closed.
+ERROR_HEADERS = "wolf.error_headers"
+
+
 def error_response(
         status: HTTPCode,
         body: str | bytes | None = None,
@@ -59,6 +64,13 @@ class Node(ABC, WSGICallable):
             wsgicallable = self.handle_exception(sys.exc_info(), environ)
             if wsgicallable is None:
                 raise
+        else:
+            return wsgicallable(environ, start_response)
+
+        headers = getattr(wsgicallable, "headers", None)
+        if headers is not None:
+            for name, value in environ.get(ERROR_HEADERS, ()):
+                headers.setdefault(name, value)
         return wsgicallable(environ, start_response)
 
 

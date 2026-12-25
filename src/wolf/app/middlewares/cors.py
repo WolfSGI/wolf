@@ -6,6 +6,7 @@ from kettu.exceptions import HTTPError
 from kettu.response import ResponseHeaders
 from wolf.abc.request import RequestProtocol
 from wolf.abc.response import ResponseProtocol
+from wolf.app.nodes import ERROR_HEADERS
 
 
 logger = structlog.get_logger("wolf.app.middlewares.cors")
@@ -13,6 +14,11 @@ logger = structlog.get_logger("wolf.app.middlewares.cors")
 
 @dataclass(kw_only=True)
 class CORS:
+    """Let the scripts of another site read the responses, errors included.
+
+    It should be the first middleware: the errors of those before it, when
+    they don't call it, have no such headers.
+    """
     policy: CORSPolicy
 
     def set_missing_headers(self, headers: ResponseHeaders):
@@ -26,10 +32,12 @@ class CORS:
                 request: RequestProtocol, *args, **kwargs
         ) -> ResponseProtocol:
             if request.method != "OPTIONS":
+                # For the errors that the application turns into responses.
+                request.environ[ERROR_HEADERS] = tuple(self.policy.headers())
                 try:
                     response = handler(request, *args, **kwargs)
                 except HTTPError as exc:
-                    # It becomes a response later on, with these headers.
+                    # Another middleware may answer in its place.
                     exc.headers = ResponseHeaders(exc.headers).copy()
                     self.set_missing_headers(exc.headers)
                     raise
