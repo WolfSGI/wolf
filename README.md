@@ -1,0 +1,106 @@
+# wolf
+
+A WSGI framework: routing, services, middlewares and rendering, that you
+assemble explicitly.
+
+wolf is not released yet. It needs Python 3.13 or later, and is installed from
+its repository:
+
+```
+pip install git+https://github.com/WolfSGI/wolf.git
+```
+
+If you come from an earlier version, read the [changelog](CHANGELOG.md).
+
+## A first application
+
+```python
+from wolf.app import Application
+from wolf.app.response import Response
+from wolf.resolvers.routing import RouteResolver
+
+
+app = Application(resolver=RouteResolver())
+
+
+@app.resolver.router.register("/hello/{name}")
+def hello(request):
+    return Response.html(f"Hello {request.route.params['name']}")
+```
+
+`app` is a WSGI application, for any WSGI server. With the one of the standard
+library:
+
+```python
+from wsgiref.simple_server import make_server
+
+
+if __name__ == "__main__":
+    make_server("localhost", 8000, app).serve_forever()
+```
+
+Then open <http://localhost:8000/hello/you>.
+
+## The path of a request
+
+1. The *sinks* come first: other WSGI applications, each under its own path,
+   like the static files. If one of them matches, it answers alone.
+2. The `Request` is created, then bound to its services. `request.get` gives
+   them, by class. A service is created when it is first asked for.
+3. The middlewares are called, the first of the list first: `HTTPSession`,
+   `NoAnonymous`, `CORS`, or yours.
+4. The resolver finds the view and calls it.
+5. The view returns a `Response`, or raises a `HTTPError` to refuse. The
+   `html`, `json` and `renderer` decorators of `wolf.rendering` make the
+   response from a string or a dict.
+6. The middlewares receive the response, in the reverse order. `HTTPSession`
+   saves the HTTP session here.
+7. The services are closed. `wolf_sql` commits its SQL session here, unless the
+   request has failed.
+8. The response is sent.
+
+Any unexpected error, from the second step to the seventh, becomes a 500. What
+is saved, when, and what a failure cancels are described in
+[`wolf.app.container`](src/wolf/app/container.py).
+
+## Services
+
+A component is installed with `app.use`, and registers the services it gives:
+
+```python
+from pathlib import Path
+from wolf.app.services.post import Mailman, PostOffice
+
+
+app.use(PostOffice(Path("mails")))
+
+
+@app.resolver.router.register("/contact", methods=["POST"])
+def contact(request):
+    request.get(Mailman).post(
+        "me@example.com", ["you@example.com"], "Hello", "A text.")
+    return Response.redirect(request.application_uri)
+```
+
+The mails are put in the `mails` folder, a `Maildir`: another program sends
+them.
+
+## Choosing a resolver
+
+| Resolver             | Module                     | How it finds the view |
+|----------------------|----------------------------|-----------------------|
+| `RouteResolver`      | `wolf.resolvers.routing`   | by the path alone |
+| `TrajectResolver`    | `wolf.resolvers.traject`   | the path gives an object, made by a factory, then a view for its class |
+| `TraversingResolver` | `wolf.resolvers.traversing`| the path is followed from object to object, like folders, then a view for the class of the last one |
+
+Start with `RouteResolver`. `TrajectResolver` suits the objects of a SQL
+database, and `TraversingResolver` a tree of objects, like the ZODB.
+
+## Going further
+
+- [WolfExamples](https://github.com/WolfSGI/WolfExamples): complete
+  applications, with each of the resolvers.
+- [wolf_sql](https://github.com/WolfSGI/wolf_sql): a SQL session for each
+  request, with SQLModel.
+- [wolf_form](https://github.com/WolfSGI/wolf_form): forms, with deform.
+- [wolf_jwt](https://github.com/WolfSGI/wolf_jwt): signed tokens.
