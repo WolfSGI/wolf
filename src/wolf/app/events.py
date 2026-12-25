@@ -7,8 +7,8 @@ class Lifecycle(NamedTuple):
 
     - `on_init`: before the first request. It is not sent by wolf, but by the
       code that starts the server: `on_init.send(application)`.
-    - `on_request`: a request was created. Its services are not open yet:
-      `request.get` can't be used.
+    - `on_request`: a request was created. It is not bound to the services
+      yet: `request.get` can't be used.
     - `on_response`: the view and the middlewares gave a response. The
       services are still open: an error here prevents them from being saved.
     - `on_error`: an unexpected error became a 500. The services are closed.

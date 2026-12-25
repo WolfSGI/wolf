@@ -87,7 +87,7 @@ def test_blank_context():
         request.get(Cookies)
 
     context = Registry()
-    with request.open(context):
+    with request.bind(context):
         assert request.services.registry is context
         assert request.get(Cookies) is request.cookies
         assert request.get(Query) is request.query

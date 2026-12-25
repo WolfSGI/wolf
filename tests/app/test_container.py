@@ -369,7 +369,7 @@ def test_stream_with_its_own_services(registry, register, closed, read):
             assert len(closed) == 1
             with pytest.raises(RuntimeError):
                 request.get(First)
-            with request.open(services):
+            with request.bind(services):
                 seen.append(request.get(First))
                 yield b"Some "
                 yield b"blocks."

@@ -23,7 +23,7 @@ QUERY_CHARACTERS = "%/?:@!$&()*+,;="
 class RequestProtocol(ABC, BaseRequestProtocol, Generic[E]):
     environ: E
     response_cls: type[ResponseProtocol]
-    # None if the request is not open.
+    # None if the request is not bound to a registry.
     services: svcs.Container | None
     # None until the resolver finds it.
     route: MatchedRoute | None

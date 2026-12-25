@@ -34,7 +34,7 @@ def render(ui):
             "request": request, "view": view, "context": context, "ui": ui
         }, name)
 
-    with request.open(services):
+    with request.bind(services):
         yield render_slot
 
 
@@ -142,5 +142,5 @@ def test_slot_in_a_template_loaded_before_the_ui(tmp_path):
     application = Application(resolver=RouteResolver())
     application.use(ui)
     request = Request(EnvironBuilder.blank("/").environ)
-    with request.open(application.services):
+    with request.bind(application.services):
         assert template.render(request=request) == "<p>menu</p>"

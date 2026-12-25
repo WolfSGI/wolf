@@ -65,8 +65,8 @@ class Request(RequestProtocol[WSGIEnviron]):
         self.route = None  # Set by the resolver.
 
     @contextmanager
-    def open(self, registry: svcs.Registry) -> t.Iterator['Request']:
-        """Give access to the services, and close them at the end."""
+    def bind(self, registry: svcs.Registry) -> t.Iterator['Request']:
+        """Give this request its own services, and close them at the end."""
         for service, factory in REQUEST_SERVICES.items():
             if service not in registry:
                 registry.register_factory(service, factory)
@@ -83,7 +83,8 @@ class Request(RequestProtocol[WSGIEnviron]):
     def get(self, cls: type[T], *, default: t.Any = NONE_PROVIDED) -> t.Any:
         if self.services is None:
             raise RuntimeError(
-                "The services are only available while a request is open.")
+                "The services are only available while the request is bound "
+                "to a registry.")
         try:
             return self.services.get(cls)
         except ServiceNotFoundError:
@@ -181,7 +182,7 @@ class Request(RequestProtocol[WSGIEnviron]):
 def get_current_request(svcs_container: svcs.Container) -> Request:
     request = getattr(svcs_container, "request", None)
     if request is None:
-        # This container was not opened by a request.
+        # This container was not created by a request.
         raise ServiceNotFoundError(Request)
     return request
 

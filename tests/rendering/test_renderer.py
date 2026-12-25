@@ -18,7 +18,7 @@ def request_(ui):
     services = Registry()
     services.register_value(UI, ui)
     request = Request({})
-    with request.open(services):
+    with request.bind(services):
         yield request
 
 
@@ -62,7 +62,7 @@ def test_slot_with_a_given_ui():
     ui = UI()
     ui.slots.register(..., name="menu")(lambda request, **kwargs: "menu")
     request = Request({})
-    with request.open(Registry()):
+    with request.bind(Registry()):
         assert query_slot({"request": request, "ui": ui}, "menu") == "menu"
 
 

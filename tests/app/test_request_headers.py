@@ -60,7 +60,7 @@ def test_application_uri_without_host(scheme, port, expected):
 def test_context_is_removed_after_an_error():
     request = Request({})
     with pytest.raises(HTTPError):
-        with request.open(Registry()):
+        with request.bind(Registry()):
             raise HTTPError(404)
     assert request.services is None
 

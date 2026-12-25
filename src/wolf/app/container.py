@@ -88,13 +88,13 @@ Streaming a response
 --------------------
 
 A stream is read once the services are closed: that is what allows a 500 if
-the commit fails. It can't use those of the view, but it can open its own::
+the commit fails. It can't use those of the view, but it can have its own::
 
     def export(request):
         services = request.services.registry
 
         def rows():
-            with request.open(services):
+            with request.bind(services):
                 for hero in request.get(Session).exec(select(Hero)):
                     yield f"{hero.name}\\n".encode()
 
@@ -160,7 +160,7 @@ def phase_of(service: svcs.RegisteredService) -> Phase:
 class RequestContainer(svcs.Container):
     """Close the services by phase, without hiding their errors."""
 
-    # The one that opened this container: see `Request.open`.
+    # The one that created this container: see `Request.bind`.
     request = None
 
     def register_local_factory(self, svc_type, *args, **kwargs) -> None:

@@ -20,7 +20,7 @@ def test_locale(header, expected):
     app.use(TranslationService(
         translations=Translations(), accepted_languages=["fr", "en"]))
     request = Request({"HTTP_ACCEPT_LANGUAGE": header})
-    with request.open(app.services), capture_logs() as logs:
+    with request.bind(app.services), capture_logs() as logs:
         assert request.get(Locale) == expected
         assert isinstance(request.get(Translator), Translator)
     assert logs == []

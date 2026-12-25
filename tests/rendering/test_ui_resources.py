@@ -62,7 +62,7 @@ def test_ui_resources_order_in_the_page():
     for _ in range(2):
         # The resources of the interface are not altered by a request.
         request = Request(EnvironBuilder.blank("/").environ)
-        with request.open(services):
+        with request.bind(services):
             body = view(request).body
         found = re.findall(r"/static/(\w+\.css)", body.decode())
         assert found == paths(SITE + THEME + VIEW)

@@ -52,7 +52,7 @@ def test_html_render_empty_context():
         return "This is the content"
 
     context = Registry()
-    with request.open(context):
+    with request.bind(context):
         response = my_view(request)
 
     assert response.body == 'This is the content'
@@ -80,7 +80,7 @@ def test_html_render_resources():
     resources = BoundResources(path="static")
     context.register_value(BoundResources, resources)
 
-    with request.open(context):
+    with request.bind(context):
         response = my_view(request)
 
     assert response.body == b'\n<html>\n  <head><script src="http://localhost/static/my_lib/hello.js" integrity="sha256-yFZn6wscZfgJynmR6A9NFVN6HMNUwHhfE1TrMnJ2HPA="></script>\n<link rel="stylesheet" href="http://localhost/static/my_lib/example.css" integrity="sha256-ogCX0ULq8M9SOMyenKNy8HjkPNfr9lNokjg7i09IUBs=" />\n</head>\n  <body>This is the content</body>\n</html>\n'
@@ -100,7 +100,7 @@ def test_html_warning_without_a_manager(of_the_ui, of_the_view):
         return "This is the content"
 
     request = Request(EnvironBuilder.blank('/').environ)
-    with request.open(services), capture_logs() as logs:
+    with request.bind(services), capture_logs() as logs:
         my_view(request)
     assert [log["log_level"] for log in logs] == (
         ["warning"] if of_the_ui or of_the_view else [])
@@ -118,7 +118,7 @@ def test_html_render_without_any_resource():
 
     context = Registry()
     context.register_value(BoundResources, BoundResources(path="static"))
-    with request.open(context):
+    with request.bind(context):
         response = my_view(request)
 
     assert response.body == "This is the content"
