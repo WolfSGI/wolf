@@ -1,6 +1,7 @@
 import pytest
 from http_session import Session
 from itsdangerous import TimestampSigner
+from kettu.exceptions import HTTPError
 from structlog.testing import capture_logs
 from unittest.mock import Mock, patch
 from wolf.app.middlewares.session import HTTPSession
@@ -70,9 +71,10 @@ def test_session_expired_cookie():
     (True, False, False, 200, False, True),
     (True, True, False, 200, False, True),
     (True, False, True, 200, True, True),
-    # Nothing is saved by a request that failed.
-    (False, False, True, 400, False, True),
-    (True, False, True, 400, False, True),
+    # An error page is a response like any other.
+    (False, False, True, 400, True, True),
+    (True, False, True, 400, True, True),
+    (False, False, False, 400, False, False),
 ))
 def test_session_persistence(
         known, save_new_empty, change, status, saved, sent):
@@ -133,19 +135,30 @@ def test_session_touch():
     assert not store.mock_calls
 
     # The change is saved, which is enough.
-    assert call(change)
-    store.set.assert_called_once()
-    store.touch.assert_not_called()
-
-    # The change is dropped, but the session is still in use.
-    assert call(change, status=400)
-    store.set.assert_not_called()
-    store.touch.assert_called_once_with("known")
+    for status in (200, 400):
+        assert call(change, status=status)
+        store.set.assert_called_once()
+        store.touch.assert_not_called()
 
     # There is nothing to extend for a new one.
-    for handler in (read, change):
-        call(handler, cookies=None, status=400)
-        assert not store.mock_calls
+    assert not call(read, cookies=None)
+    assert not store.mock_calls
+
+
+def test_session_after_an_error():
+    store = Mock(TTL=None)
+    store.get.return_value = {}
+    middleware = HTTPSession(store=store, secret="s3cr3t", salt="p3pp3r")
+    request = Mock(cookies=None, domain="localhost", root_path="")
+
+    def view(request):
+        (_, session), _ = request.services.register_local_value.call_args
+        session["key"] = "value"
+        raise HTTPError(400)
+
+    with pytest.raises(HTTPError):
+        middleware(view)(request)
+    store.set.assert_not_called()
 
 
 @pytest.mark.parametrize("store_TTL, options, expected, warned", (

@@ -44,6 +44,8 @@ whatever its status::
     raise HTTPError(400)  # Nothing is committed nor sent.
     return Response(400)  # What the view did before is committed.
 
+`HTTPSession` follows the same rule.
+
 
 The closing phases
 ------------------

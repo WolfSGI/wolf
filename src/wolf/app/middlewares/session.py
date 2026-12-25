@@ -17,6 +17,9 @@ DEFAULT_TTL = 3600
 class HTTPSession:
     """Give a session to each request, and keep it between them.
 
+    A response saves the session, whatever its status. An error saves nothing,
+    a `HTTPError` included: this is also the rule of the services.
+
     The cookie lasts as long as the session in the store: without a `TTL`, it
     uses the one of the store. Both are extended by the requests that use the
     session, and only by them.
@@ -82,7 +85,7 @@ class HTTPSession:
             if session.new and self.save_new_empty:
                 session.save()
 
-            if session.modified and response.status < 400:
+            if session.modified:
                 session.persist()
                 if session.sid != sid and self.store.get(sid):
                     # It was renewed: the previous one must not be used again.
@@ -92,7 +95,7 @@ class HTTPSession:
                 # Nothing to save: only its lifetime is extended, like that of
                 # the cookie.
                 self.store.touch(session.sid)
-            elif not session.modified:
+            else:
                 # Unused, or new and empty: the cookie is not extended either.
                 return response
 
