@@ -159,3 +159,17 @@ def test_nested_mapping():
     response = node(environ, start_response)
     assert list(response) == [b'Hello World!\n']
     assert environ == {'PATH_INFO': '/', 'SCRIPT_NAME': '/some/thing'}
+
+
+@pytest.mark.parametrize("path, script_name, path_info", (
+    ("/backend/a/b", "/backend", "/a/b"),
+    ("/backend//a/./b/", "/backend", "/a/b"),
+    ("/backend/../a", "/backend", "/../a"),
+    ("/./backend/", "/backend", "/"),
+))
+def test_mapping_environ(path, script_name, path_info):
+    environ = {'SCRIPT_NAME': '/root', 'PATH_INFO': path}
+    node = Mapping({"/backend": basic_app})
+    assert node.resolve(environ) is basic_app
+    assert environ == {
+        'SCRIPT_NAME': f"/root{script_name}", 'PATH_INFO': path_info}
