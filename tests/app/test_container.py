@@ -342,3 +342,35 @@ def test_http_error_is_still_the_answer(registry, register):
 
     register(First, fails_with=ValueError())
     assert call(registry, view) == ("404 Not Found", b"Not here.", [])
+
+
+@pytest.mark.parametrize("read", (1, 3))
+def test_stream_with_its_own_services(registry, register, closed, read):
+    """The first ones are closed before it starts, the others with it."""
+    seen = []
+
+    def view(request):
+        services = request.services.registry
+        seen.append(request.get(First))
+
+        def blocks():
+            assert len(closed) == 1
+            with pytest.raises(RuntimeError):
+                request.get(First)
+            with request.open(services):
+                seen.append(request.get(First))
+                yield b"Some "
+                yield b"blocks."
+
+        return Response(200, blocks())
+
+    register(First)
+    app = Application(resolver=Mock(resolve=view), services=registry)
+    result = app(EnvironBuilder.blank("/").environ, Mock())
+    received = [block for block, _ in zip(result, range(read))]
+    # The server does it, even if the client left.
+    result.close()
+
+    assert received == [b"Some ", b"blocks."][:read]
+    assert seen[0] is not seen[1]
+    assert [service for service, _ in closed] == [First, First]

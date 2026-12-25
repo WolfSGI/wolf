@@ -77,8 +77,31 @@ commit that fails thus prevents the mails from being sent.
 
 While it is closed, a service can only use those that are still open: the ones
 of a later phase, and the ones of its own phase created before it. Nothing
-checks it. A mail service writing to the SQL session as it sends its messages
-would use a session already closed, and what it writes would be lost.
+checks it here. A mail service writing to the SQL session as it sends its
+messages would use a session already closed: that of wolf_sql raises an error,
+another one could lose what is written.
+
+
+Streaming a response
+--------------------
+
+A stream is read once the services are closed: that is what allows a 500 if
+the commit fails. It can't use those of the view, but it can open its own::
+
+    def export(request):
+        services = request.services.registry
+
+        def rows():
+            with request.open(services):
+                for hero in request.get(Session).exec(select(Hero)):
+                    yield f"{hero.name}\\n".encode()
+
+        return Response(200, rows())
+
+They are closed at the end of the stream, even if the client leaves before.
+But the client has already received the "200 OK": an error can only interrupt
+the response. And what a middleware gave to the request, such as the HTTP
+session, is not there: read it in the view.
 
 
 What the phases can't do
