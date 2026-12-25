@@ -1,6 +1,7 @@
 import pytest
 from urllib.parse import quote
 from webtest.app import TestRequest as EnvironBuilder
+from wolf.abc.resolvers import Located
 from wolf.abc.resolvers.traversing import PublicationRoot
 from wolf.app import Application
 from wolf.app.nodes import Mapping
@@ -93,15 +94,62 @@ def test_url_for_an_unknown_route():
     assert get_url(app) == "checked"
 
 
-def test_url_for_with_a_traversing():
-    # It has no names to search for.
-    app = Application(resolver=TraversingResolver())
+class Item(dict):
+    pass
 
-    @app.resolver.views.register(object, "/")
+
+@pytest.fixture
+def traversing():
+    """Some items in each other, whose views give the URL they are asked."""
+    app = Application(resolver=TraversingResolver())
+    root = Item({name: Item({name: Item()}) for name in NAMES})
+    app.services.register_value(PublicationRoot, root)
+
+    @app.resolver.views.register(Item, "/", name="view")
     def view(request, *, context):
-        with pytest.raises(NotImplementedError):
-            request.url_for(context, "view")
+        return Response(200, body=request.url_for(context, "view"))
+
+    @app.resolver.views.register(Item, "/page/{number}", name="page")
+    def page(request, *, context):
+        return Response(200, body=request.url_for(
+            context, "page", number="a b", sort="c d"))
+
+    @app.resolver.views.register(Item, "/children", name="children")
+    def children(request, *, context):
+        return Response(200, body="\n".join(
+            request.url_for(
+                Located(child, parent=context, path=f"/{id}", id=id), "view")
+            for id, child in context.items()))
+
+    @app.resolver.views.register(Item, "/unknown")
+    def unknown(request, *, context):
+        with pytest.raises(LookupError, match="No view is named 'veiw'"):
+            request.url_for(context, "veiw")
         return Response(200, body="checked")
 
-    app.services.register_value(PublicationRoot, PublicationRoot())
-    assert get_url(app) == "checked"
+    return app
+
+
+def test_url_for_the_root_of_a_traversing(traversing):
+    root = "http://localhost/prefix"
+    assert get_url(traversing) == f"{root}/"
+    assert get_url(traversing, "/page/1") == f"{root}/page/a%20b?sort=c+d"
+    assert get_url(traversing, "/unknown") == "checked"
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_url_for_a_traversed_object(traversing, name):
+    path = f"/{quote(name)}/{quote(name)}"
+    url = f"http://localhost/prefix{path}"
+    assert get_url(traversing, path) == url
+    assert follow(traversing, url) == url
+    assert get_url(traversing, f"{path}/page/1") == (
+        f"{url}/page/a%20b?sort=c+d")
+
+
+def test_url_for_the_children_of_a_traversed_object(traversing):
+    for path in ("", "/100%25"):
+        urls = get_url(traversing, f"{path}/children").split("\n")
+        assert len(urls) == (1 if path else len(NAMES))
+        for url in urls:
+            assert follow(traversing, url) == url
