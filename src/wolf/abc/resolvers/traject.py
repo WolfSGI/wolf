@@ -19,12 +19,14 @@ class ContextNotFound(LookupError):
     """
 
 
-def paths(path: str) -> tuple[str, str]:
+def paths(path: str) -> t.Iterator[tuple[str, str]]:
+    """The path, then its parents, each one with what remains after it."""
     root = PurePosixPath(path)
-    parents = list(root.parents)
-    yield str(root), ""
-    for parent in parents[:-1]:
-        yield str(parent), "/" + str(root.relative_to(parent))
+    whole = str(root)
+    yield whole, ""
+    for parent in root.parents[:-1]:
+        stub = str(parent)
+        yield stub, whole[len(stub):]
 
 
 class Node:
@@ -81,8 +83,9 @@ class ContextRegistry(TypedRouter):
         request: RequestProtocol,
         partial: bool = None,
     ) -> t.Tuple[t.Any, str]:
+        matchers = tuple(self.lookup(root.__class__))
         for stub, branch in paths(path):
-            for matcher in self.lookup(root.__class__):
+            for matcher in matchers:
                 found = matcher.get(stub, method)
                 if found:
                     obj = found.component(request, root, **found.params)
@@ -110,7 +113,8 @@ class ContextRegistry(TypedRouter):
         while path_index < len(path_list):
             current_path = path_list[path_index]
             last_node = current_path[-1]
-            next_nodes = self._reverse[last_node]
+            # Nothing leads to a root: the search goes on elsewhere.
+            next_nodes = self._reverse.get(last_node, ())
 
             # Search goal node
             for candidate in next_nodes:
