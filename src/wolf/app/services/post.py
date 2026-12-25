@@ -28,20 +28,30 @@ class Mailman(deque[Message]):
             html: str | None = None,
             files: Mapping[str, str | Path | IOBase] | None = None
     ):
-        msg = MIMEMultipart("alternative")
+        """A text, its HTML version if any, and the attached files.
+
+        The mail clients show one part of a `multipart/alternative`: it only
+        holds the versions of the text. The files are next to it, in a
+        `multipart/mixed`.
+        """
+        msg = MIMEMultipart("mixed" if files else "alternative")
         msg["From"] = origin
         msg["To"] = ",".join(targets)
         msg["Subject"] = subject
-        msg.set_charset("utf-8")
+
+        versions = msg
+        if files and html is not None:
+            versions = MIMEMultipart("alternative")
+            msg.attach(versions)
 
         part1 = MIMEText(text, "plain")
         part1.set_charset("utf-8")
-        msg.attach(part1)
+        versions.attach(part1)
 
         if html is not None:
             part2 = MIMEText(html, "html")
             part2.set_charset("utf-8")
-            msg.attach(part2)
+            versions.attach(part2)
 
         if files:
             for name, f in files.items():

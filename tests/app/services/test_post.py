@@ -1,5 +1,7 @@
 import pytest
 from collections import deque
+from email import message_from_bytes
+from email.header import decode_header, make_header
 from io import BytesIO
 from unittest.mock import Mock
 from webtest.app import TestRequest as EnvironBuilder
@@ -28,7 +30,10 @@ def test_mailman_message():
     assert msg["From"] == 'test@test.com'
     assert msg["To"] == "toto@test.com"
     assert msg["Subject"] == "My subject"
-    assert msg.get_charset() == "utf-8"
+    # Each part has its own charset and encoding.
+    assert "Content-Transfer-Encoding" not in msg
+    text, = msg.get_payload()
+    assert text.get_content_charset() == "utf-8"
 
 
 @pytest.mark.parametrize("error, status, sent", [
@@ -109,3 +114,50 @@ def test_mailman_unknown_file():
             text="This is some test",
             files={"a.txt": BytesIO(b"content"), "b.txt": b"content"}
         )
+
+
+@pytest.mark.parametrize("html, files, expected", (
+    (None, None, ("multipart/alternative", ["text/plain"])),
+    (None, {}, ("multipart/alternative", ["text/plain"])),
+    ("<b>é</b>", None, (
+        "multipart/alternative", ["text/plain", "text/html"])),
+    (None, {"a.txt": b"content"}, (
+        "multipart/mixed", ["text/plain", "application/octet-stream"])),
+    ("<b>é</b>", {"a.txt": b"content", "b.txt": b"other"}, (
+        "multipart/mixed", [
+            ("multipart/alternative", ["text/plain", "text/html"]),
+            "application/octet-stream", "application/octet-stream"])),
+))
+def test_mailman_structure(html, files, expected):
+    """The files are not an alternative to the text."""
+    def structure(part):
+        if not part.is_multipart():
+            return part.get_content_type()
+        return part.get_content_type(), [
+            structure(child) for child in part.get_payload()]
+
+    message = Mailman.create_message(
+        origin='test@test.com',
+        targets=['toto@test.com', 'titi@test.com'],
+        subject="Un sujet accentué",
+        text="Du texte accentué",
+        html=html,
+        files=files and {
+            name: BytesIO(data) for name, data in files.items()}
+    )
+    assert structure(message) == expected
+
+    # The same once it is received.
+    received = message_from_bytes(message.as_bytes())
+    assert structure(received) == expected
+    assert received["From"] == 'test@test.com'
+    assert received["To"] == "toto@test.com,titi@test.com"
+    assert received["Subject"].isascii()
+    assert str(make_header(decode_header(received["Subject"]))) == (
+        "Un sujet accentué")
+    parts = {part.get_content_type(): part for part in received.walk()}
+    text = parts["text/plain"].get_payload(decode=True)
+    assert text.decode() == "Du texte accentué"
+    if html is not None:
+        assert parts["text/html"].get_payload(decode=True).decode() == html
+    assert not any(part.defects for part in received.walk())
