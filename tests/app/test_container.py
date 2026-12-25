@@ -75,7 +75,12 @@ def test_svcs_internals(registry, register):
     register(First)
     container = svcs.Container(registry)
     container.get(First)
+    (service, _), = container._instantiated.values()
+    assert isinstance(service, First)
     assert list(container._instantiated) == [First]
+    # A value can be given there, without its registration.
+    container._instantiated[Second] = "given", None
+    assert container.get(Second) == "given"
     (service, manager), = container._on_close
     assert service.name.endswith("First")
     assert hasattr(service, "factory")
@@ -93,6 +98,34 @@ def test_replace_a_service(registry, register, closed):
             assert container.get(First) == value
         assert given not in (None, "again")
     assert closed == [(First, None)]
+
+
+def test_local_value(registry):
+    with RequestContainer(registry) as container:
+        container.register_local_value(First, "given")
+        assert container.get(First) == "given"
+        # svcs would create one, at each request.
+        assert container._lazy_local_registry is None
+
+        container.register_local_factory(First, lambda: "made")
+        assert container.get(First) == "made"
+        container.register_local_value(First, "given again")
+        assert container.get(First) == "given again"
+
+    # For this request only.
+    assert First not in container
+    with RequestContainer(registry) as other:
+        with pytest.raises(svcs.exceptions.ServiceNotFoundError):
+            other.get(First)
+
+
+def test_local_value_with_options(registry):
+    ping = Mock()
+    value = Mock(__enter__=Mock(return_value="entered"), __exit__=Mock())
+    with RequestContainer(registry) as container:
+        container.register_local_value(First, value, enter=True, ping=ping)
+        assert container.get(First) == "entered"
+    value.__exit__.assert_called_once()
 
 
 def test_no_error(registry, register, closed):

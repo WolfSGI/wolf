@@ -201,6 +201,17 @@ class RequestContainer(svcs.Container):
         # Private, like `_on_close` below. See `test_svcs_internals`.
         self._instantiated.pop(svc_type, None)
 
+    def register_local_value(self, svc_type, value, **options) -> None:
+        """Give a value for this request only, such as its HTTP session.
+
+        svcs would create a registry for it, at each request. It is only put
+        with the services already created, where `get` looks first.
+        """
+        if options:
+            super().register_local_value(svc_type, value, **options)
+        else:
+            self._instantiated[svc_type] = value, None
+
     def _next_to_close(self) -> int:
         """The index of the last created service of the earliest phase."""
         def order(index: int):
