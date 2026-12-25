@@ -1,4 +1,3 @@
-from collections import defaultdict
 from dataclasses import dataclass, field
 
 import svcs
@@ -60,11 +59,9 @@ class Application(Node):
 
     def resolve(self, environ: WSGIEnviron) -> WSGICallable:
         if self.sinks:
-            try:
-                return self.sinks.resolve(environ)
-            except HTTPError as err:
-                if err.status != 404:
-                    raise err
+            sink = self.sinks.find(environ)
+            if sink is not None:
+                return sink
 
         request: Request = Request(environ)
         self.events.lifecycle.on_request.send(self, request=request)

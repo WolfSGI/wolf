@@ -1,5 +1,4 @@
 import sys
-import typing as t
 from pathlib import PurePosixPath
 from abc import ABC, abstractmethod
 from collections import UserDict
@@ -67,15 +66,24 @@ class Mapping(Node, UserDict[str, WSGICallable]):
     def __setitem__(self, path: str, script: WSGICallable):
         super().__setitem__(str("/" / PurePosixPath(path)), script)
 
-    def resolve(self, environ: WSGIEnviron) -> WSGICallable:
-        uri = PurePosixPath(environ["PATH_INFO"])
+    def find(self, environ: WSGIEnviron) -> WSGICallable | None:
+        """The script of a path, if any. The environ is adapted to it."""
+        # The server can omit the empty variables: see the PEP 3333.
+        uri = PurePosixPath(environ.get("PATH_INFO") or "/")
         for current in (uri, *uri.parents):
             if (script := self.get(str(current))) is not None:
                 if current.parents:
-                    environ["SCRIPT_NAME"] += str(current)
+                    environ["SCRIPT_NAME"] = (
+                        environ.get("SCRIPT_NAME", "") + str(current))
                 if current != uri:
                     environ["PATH_INFO"] = f"/{uri.relative_to(current)}"
                 else:
                     environ["PATH_INFO"] = "/"
                 return script
-        raise HTTPError(404)
+        return None
+
+    def resolve(self, environ: WSGIEnviron) -> WSGICallable:
+        script = self.find(environ)
+        if script is None:
+            raise HTTPError(404)
+        return script

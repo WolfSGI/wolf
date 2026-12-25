@@ -173,3 +173,27 @@ def test_mapping_environ(path, script_name, path_info):
     assert node.resolve(environ) is basic_app
     assert environ == {
         'SCRIPT_NAME': f"/root{script_name}", 'PATH_INFO': path_info}
+
+
+@pytest.mark.parametrize("environ", (
+    {}, {'PATH_INFO': ''}, {'SCRIPT_NAME': '', 'PATH_INFO': ''}))
+def test_mapping_environ_with_missing_variables(environ):
+    # A server can omit them when they are empty.
+    node = Mapping({"/": basic_app})
+    assert node.resolve(environ) is basic_app
+    assert environ['PATH_INFO'] == '/'
+
+    environ = {'PATH_INFO': '/test/a'}
+    node = Mapping({"/test": basic_app})
+    assert node.resolve(environ) is basic_app
+    assert environ == {'SCRIPT_NAME': '/test', 'PATH_INFO': '/a'}
+
+
+def test_mapping_find():
+    environ = {'SCRIPT_NAME': '', 'PATH_INFO': '/no'}
+    node = Mapping({"/test": basic_app})
+    assert node.find(environ) is None
+    assert environ == {'SCRIPT_NAME': '', 'PATH_INFO': '/no'}
+
+    environ['PATH_INFO'] = '/test'
+    assert node.find(environ) is basic_app
