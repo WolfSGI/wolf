@@ -67,20 +67,32 @@ def names(logs):
 
 
 def test_svcs_internals(registry, register):
-    """`RequestContainer` relies on a private attribute of svcs.
+    """`RequestContainer` relies on private attributes of svcs.
 
-    If this fails after an update of svcs, `RequestContainer.close` has to be
-    adapted: the errors could be hidden again.
+    If this fails after an update of svcs, `RequestContainer` has to be
+    adapted: the errors could be hidden again, or the services not replaced.
     """
     register(First)
     container = svcs.Container(registry)
     container.get(First)
+    assert list(container._instantiated) == [First]
     (service, manager), = container._on_close
     assert service.name.endswith("First")
     assert hasattr(service, "factory")
     assert hasattr(manager, "__exit__")
     container.close()
     assert container._on_close == []
+
+
+def test_replace_a_service(registry, register, closed):
+    register(First)
+    with RequestContainer(registry) as container:
+        given = container.get(First)
+        for value in ("replaced", None, "again"):
+            container.register_local_value(First, value)
+            assert container.get(First) == value
+        assert given not in (None, "again")
+    assert closed == [(First, None)]
 
 
 def test_no_error(registry, register, closed):

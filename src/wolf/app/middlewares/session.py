@@ -20,6 +20,9 @@ class HTTPSession:
     The cookie lasts as long as the session in the store: without a `TTL`, it
     uses the one of the store. Both are extended by the requests that use the
     session, and only by them.
+
+    The cookie is only sent to the host that gave it. A `domain` shares it
+    with all its subdomains.
     """
     store: Store
     # They sign the cookies: they must not end up in a log.
@@ -81,6 +84,10 @@ class HTTPSession:
 
             if session.modified and response.status < 400:
                 session.persist()
+                if session.sid != sid and self.store.get(sid):
+                    # It was renewed: the previous one must not be used again.
+                    # Some stores fail to delete what they don't have.
+                    self.store.delete(sid)
             elif session.accessed and not session.new:
                 # Nothing to save: only its lifetime is extended, like that of
                 # the cookie.
@@ -92,7 +99,7 @@ class HTTPSession:
             response.cookies[self.cookie_name] = self.manager.cookie(
                 session.sid,
                 request.root_path or "/",
-                self.domain or request.domain,
+                self.domain,
                 secure=self.secure,
                 samesite=self.samesite,
                 httponly=self.httponly,

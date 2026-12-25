@@ -169,3 +169,20 @@ def test_session_lifetime(store_TTL, options, expected, warned):
 def test_session_store_without_lifetime():
     middleware = HTTPSession(store=object(), secret="s3cr3t", salt="p3pp3r")
     assert middleware.TTL == 3600
+
+
+@pytest.mark.parametrize("options, expected", (
+    ({}, None),
+    ({"domain": "example.com"}, "Domain=example.com"),
+))
+def test_session_cookie_domain(options, expected):
+    """Without a domain, the subdomains don't receive the cookie."""
+    middleware = HTTPSession(
+        store=Mock(TTL=None), secret="s3cr3t", salt="p3pp3r",
+        save_new_empty=True, **options)
+    request = Mock(cookies=None, domain="www.example.com", root_path="")
+    response = middleware(
+        lambda request: Mock(status=200, cookies={}))(request)
+    attributes = response.cookies["sid"].split("; ")
+    domains = [a for a in attributes if a.startswith("Domain=")]
+    assert domains == ([expected] if expected else [])

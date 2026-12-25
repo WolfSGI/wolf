@@ -1,5 +1,6 @@
 import typing as t
 import structlog
+from uuid import uuid4
 from http_session import Session
 from authsources.authenticator import Authenticator
 from authsources.protocols import Challenge, Preflight, Getter
@@ -99,9 +100,21 @@ class SessionAuthenticator(BaseAuthenticator):
         session = request.get(Session)
         return session.get(self.user_key, None)
 
+    def renew(self, session: Session) -> None:
+        """Change the id of a session, and keep its data.
+
+        The one that logs in may not have received its id from us, but from
+        someone who would then be logged in too. The middleware removes the
+        previous session.
+        """
+        session.sid = str(uuid4())
+        session.save()
+
     def forget(self, request: Request) -> None:
         session = request.get(Session)
         session.clear()
+        self.renew(session)
+        request.services.register_local_value(User, None)
 
     def remember(
             self, request: Request, source_id: str, user: User) -> None:
@@ -110,6 +123,7 @@ class SessionAuthenticator(BaseAuthenticator):
             user_id=user.id,
             source_id=source_id
         )
+        self.renew(session)
         request.services.register_local_value(User, user)
         if source_id:
             request.services.register_local_value(

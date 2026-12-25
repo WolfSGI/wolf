@@ -161,6 +161,16 @@ class RequestContainer(svcs.Container):
     # The one that opened this container: see `Request.open`.
     request = None
 
+    def register_local_factory(self, svc_type, *args, **kwargs) -> None:
+        """Replace a service, even if it was already given.
+
+        Otherwise, a user who logs in would remain unknown until the end of
+        the request. The previous service is still closed with the others.
+        """
+        super().register_local_factory(svc_type, *args, **kwargs)
+        # Private, like `_on_close` below. See `test_svcs_internals`.
+        self._instantiated.pop(svc_type, None)
+
     def _next_to_close(self) -> int:
         """The index of the last created service of the earliest phase."""
         def order(index: int):
