@@ -23,7 +23,9 @@ def error_response(
         body: str | bytes | None = None,
         headers: HeadersT | None = None
 ) -> Response:
-    """The body is a plain text, unless the headers tell otherwise.
+    """What a node answers after an error. The others raise a `HTTPError`.
+
+    The body is a plain text, unless the headers tell otherwise.
 
     Without a body, the error is described.
     """

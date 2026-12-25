@@ -20,6 +20,16 @@ class ClosingBody:
 
 
 class Response(WSGICallable, ResponseProtocol[Finisher]):
+    """What a view returns when it has answered.
+
+    A view that refuses to answer raises a `HTTPError` instead, whatever the
+    depth: the application turns it into a response, and the services that
+    were about to save something are told about the failure.
+
+    The views of an application can use this class directly. A reusable
+    package should prefer `request.response_cls`: the application may have
+    its own.
+    """
 
     def close(self):
         """Exhaust the list of finishers. No error is handled here.
