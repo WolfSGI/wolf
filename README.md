@@ -15,6 +15,7 @@ If you come from an earlier version, read the [changelog](CHANGELOG.md).
 ## A first application
 
 ```python
+from html import escape
 from wolf.app import Application
 from wolf.app.response import Response
 from wolf.resolvers.routing import RouteResolver
@@ -25,7 +26,8 @@ app = Application(resolver=RouteResolver())
 
 @app.resolver.router.register("/hello/{name}")
 def hello(request):
-    return Response.html(f"Hello {request.route.params['name']}")
+    name = escape(request.route.params["name"])
+    return Response.html(f"Hello {name}")
 ```
 
 `app` is a WSGI application, for any WSGI server. With the one of the standard

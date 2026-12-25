@@ -18,5 +18,7 @@ def test_readme(tmp_path, monkeypatch):
 
     client = TestApp(namespace["app"])
     assert client.get("/hello/you").text == "Hello you"
+    # What comes from the URL is not HTML.
+    assert client.get("/hello/%3Cb%3E").text == "Hello &lt;b&gt;"
     client.post("/contact", status=303)
     assert len(list((tmp_path / "mails" / "new").iterdir())) == 1
