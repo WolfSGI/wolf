@@ -43,6 +43,19 @@ if __name__ == "__main__":
 
 Then open <http://localhost:8000/hello/you>.
 
+In production, list the hosts it answers to. The client chooses the host, and
+the absolute URLs are made with it. Any other host gets a 400:
+
+```python
+from wolf.wsgi.hosts import TrustedHosts
+
+
+wsgi_app = TrustedHosts(app, hosts=("example.com", ".example.org"))
+```
+
+`.example.org` is this domain and its subdomains. Give `wsgi_app` to the server,
+instead of `app`.
+
 ## The path of a request
 
 1. The *sinks* come first: other WSGI applications, each under its own path,

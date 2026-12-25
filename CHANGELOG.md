@@ -104,5 +104,7 @@ applications made with an earlier version of the repository.
 - `ResourceManager` answers 304, without the file, when the browser already has
   it. The browser asks each time, unless another `cache_control` is given:
   `ResourceManager(repository, "/static", cache_control="max-age=3600")`.
+- `TrustedHosts`, a WSGI middleware in `wolf.wsgi.hosts`, answers 400 to any
+  other host: `TrustedHosts(app, hosts=("example.com", ".example.org"))`.
 - A static file that changes while the application is running is sent whole:
   its `Content-Length` was the one of the start.
