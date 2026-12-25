@@ -1,7 +1,6 @@
 import re
 import typing as t
 from collections import deque
-from urllib.parse import unquote
 from wolf.abc.request import RequestProtocol
 from .consumers import ConsumerRegistry, base_consumers
 from .consumers import BaseConsumer
@@ -20,8 +19,10 @@ class Publisher:
     def publish(
             self, request: RequestProtocol, obj: PublicationRoot
     ) -> tuple[t.Any, str]:
-        path = unquote(request.path)
-        stack = deque(re.split(r'/+', path.strip('/')))
+        # The server already decoded this path. Decoded twice, it could reach
+        # an object that the middlewares did not see: '/%61dmin' is not under
+        # '/admin' for them.
+        stack = deque(re.split(r'/+', request.path.strip('/')))
         unconsumed = stack.copy()
         while unconsumed:
             for consumer in self.consumers.consumers_for(obj):
