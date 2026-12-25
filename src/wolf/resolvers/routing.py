@@ -1,5 +1,4 @@
 import inspect
-import structlog
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 from types import FunctionType
@@ -9,9 +8,6 @@ from kettu.exceptions import HTTPError
 from kettu.types import HTTPMethod, HTTPMethods
 from wolf.pipeline import Wrapper, chain_wrap
 from . import APIView, Extra, Params, URIResolver
-
-
-logger = structlog.get_logger("wolf.resolvers.routing")
 
 
 METHODS = frozenset(get_args(HTTPMethod))

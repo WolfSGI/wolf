@@ -40,8 +40,7 @@ class BaseConsumer(ABC):
 
 @base_consumers.register((object,), order=999)
 class ItemConsumer(BaseConsumer):
-    """Default path consumer for model lookup, traversing objects
-    using their attributes or, as second choice, contained items.
+    """Default path consumer: it looks for the items that an object contains.
     """
     def resolve(self, obj, name, request):
         if hasattr(obj, '__getitem__'):

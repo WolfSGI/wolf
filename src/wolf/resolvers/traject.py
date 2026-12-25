@@ -1,4 +1,3 @@
-import structlog
 import typing as t
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -13,9 +12,6 @@ from signature_registries.typed import TypedSet
 from . import Extra, Located, Params, URIResolver, located_path
 from .routing import routing_error
 from .typed_router import TypedRouter
-
-
-logger = structlog.get_logger("wolf.resolvers.traject")
 
 
 C = t.TypeVar("C")
