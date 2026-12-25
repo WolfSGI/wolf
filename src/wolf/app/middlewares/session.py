@@ -1,9 +1,10 @@
 import structlog
 import itsdangerous
-from functools import wraps
 from dataclasses import dataclass, field
 from http_session.cookie import SameSite, HashAlgorithm, SignedCookieManager
 from http_session import Store, Session
+from wolf.abc.request import RequestProtocol
+from wolf.abc.response import ResponseProtocol
 
 
 logger = structlog.get_logger("wolf.app.middlewares.session")
@@ -65,7 +66,7 @@ class HTTPSession:
             cookie_name=self.cookie_name,
         )
 
-    def get_known_id(self, request) -> str | None:
+    def get_known_id(self, request: RequestProtocol) -> str | None:
         """The session id of the cookie, if there is one and it is valid."""
         signed = request.cookies and request.cookies.get(self.cookie_name)
         if not signed:
@@ -77,8 +78,9 @@ class HTTPSession:
             return None
 
     def __call__(self, handler):
-        @wraps(handler)
-        def http_session_middleware(request, *args, **kwargs):
+        def http_session_middleware(
+                request: RequestProtocol, *args, **kwargs
+        ) -> ResponseProtocol:
             sid = self.get_known_id(request)
             new = sid is None
             if new:

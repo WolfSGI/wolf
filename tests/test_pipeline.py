@@ -23,3 +23,9 @@ def test_chained_pipeline():
     pipeline = chain_wrap((capitalize, suffix), handler)
     result = pipeline("42")
     assert result == 'I GOT 42 MY SUFFIX'
+
+
+def test_chained_pipeline_keeps_the_name_of_the_endpoint():
+    pipeline = chain_wrap((capitalize, suffix), handler)
+    assert pipeline.__name__ == "handler"
+    assert pipeline.__wrapped__.__wrapped__ is handler

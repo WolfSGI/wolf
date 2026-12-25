@@ -1,6 +1,5 @@
 import structlog
 from pathlib import PurePosixPath
-from functools import wraps
 from dataclasses import dataclass, field
 from authsources.identity import User
 from kettu.exceptions import HTTPError
@@ -48,7 +47,6 @@ class NoAnonymous:
                 "NoAnonymous allows '/': the whole site is open to anyone.")
 
     def __call__(self, handler):
-        @wraps(handler)
         def checker(
                 request: RequestProtocol, *args, **kwargs
         ) -> ResponseProtocol:
@@ -83,7 +81,6 @@ class Protected:
                 "to anyone.")
 
     def __call__(self, handler):
-        @wraps(handler)
         def checker(
                 request: RequestProtocol, *args, **kwargs
         ) -> ResponseProtocol:

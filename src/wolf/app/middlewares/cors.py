@@ -1,5 +1,4 @@
 import structlog
-from functools import wraps
 from dataclasses import dataclass
 from kettu.cors import CORSPolicy
 from kettu.exceptions import HTTPError
@@ -27,7 +26,6 @@ class CORS:
             headers.setdefault(name, value)
 
     def __call__(self, handler):
-        @wraps(handler)
         def cors_middleware(
                 request: RequestProtocol, *args, **kwargs
         ) -> ResponseProtocol:
