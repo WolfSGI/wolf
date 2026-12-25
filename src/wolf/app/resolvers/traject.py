@@ -62,6 +62,7 @@ class TrajectResolver(URIResolver):
             name: str,
             /,
             target: object | None = None,
+            parent: object | None = None,
             **namespace
     ) -> str:
         """The URL of a view of the target, or of the source without a target.
@@ -71,8 +72,16 @@ class TrajectResolver(URIResolver):
 
         A target of the same class as the source is a sibling: the variables
         start from their parent. If it was located, it has its own path.
+
+        The parent tells where the target is, when this is not enough: a
+        folder can be next to the source, or inside it. The variables then
+        start from this parent, which is either located or the root.
         """
-        if target is None or target is source:
+        if parent is not None:
+            if target is None:
+                raise TypeError("A parent is the one of a target: give both.")
+            start = parent
+        elif target is None or target is source:
             target = start = source
         elif target.__class__ is not source.__class__:
             start = source
@@ -87,7 +96,7 @@ class TrajectResolver(URIResolver):
         root_path = PathFragment(
             start.__path__ if type(start) is Located else '/')
         factory_path = ''
-        if start is not target:
+        if parent is not None or start is not target:
             traversal_path = self.contexts.reverse(
                 target.__class__, start.__class__)
             factory_path, namespace = RouteURL.from_path(

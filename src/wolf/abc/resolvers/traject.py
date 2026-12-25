@@ -134,7 +134,7 @@ class ContextRegistry(TypedRouter):
             # Continue to next path in list
             path_index += 1
         # No path is found
-        raise LookupError("No path found.")
+        raise LookupError(f"No path found from {node2!r} to {node1!r}.")
 
     def __ior__(self, other: "ContextRegistry"):
         new: ContextRegistry = super().__ior__(other)

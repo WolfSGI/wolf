@@ -122,3 +122,49 @@ def test_traject_path_for_unknown_view(resolver, locate):
         with pytest.raises(LookupError, match="No view is named 'veiw'"):
             resolver.path_for(
                 folder, "veiw", target=target, folder_id=2, name="a")
+
+
+@pytest.mark.parametrize("variable", ("sub_id", "folder_id"))
+def test_traject_path_for_with_a_parent(resolver, variable):
+    """Both routes lead to a folder, even with the same variable."""
+    class App: ...
+
+    def get_subfolder(request, folder, **variables) -> Folder:
+        return Folder()
+
+    resolver.contexts.register(App, "/root/{folder_id}")(get_folder)
+    resolver.contexts.register(
+        Folder, f"/sub/{{{variable}}}")(get_subfolder)
+
+    app = App()
+    folder, _ = resolver.contexts.resolve(app, "/root/1", "GET", None)
+    child, _ = resolver.contexts.resolve(app, "/root/1/sub/2", "GET", None)
+
+    # Without a parent, this is a sibling.
+    assert resolver.path_for(
+        folder, "view", target=Folder(), folder_id=2) == "/root/2"
+    # Inside the source.
+    assert resolver.path_for(
+        folder, "view", target=Folder(), parent=folder, **{variable: 2}
+    ) == "/root/1/sub/2"
+    assert resolver.path_for(
+        folder, "page", target=Folder(), parent=folder, number=3,
+        **{variable: 2}
+    ) == "/root/1/sub/2/page/3"
+    # Elsewhere: the source does not matter, even if it is the target.
+    for target in (Folder(), child):
+        assert resolver.path_for(
+            child, "view", target=target, parent=app, folder_id=5
+        ) == "/root/5"
+        assert resolver.path_for(
+            app, "view", target=target, parent=child, **{variable: 3}
+        ) == "/root/1/sub/2/sub/3"
+
+
+def test_traject_path_for_with_a_wrong_parent(resolver, locate):
+    folder = locate("/folders/1")
+    with pytest.raises(TypeError, match="give both"):
+        resolver.path_for(folder, "view", parent=folder)
+    with pytest.raises(LookupError, match="No path found from .*Document"):
+        resolver.path_for(
+            folder, "view", target=Folder(), parent=Document(), folder_id=2)
