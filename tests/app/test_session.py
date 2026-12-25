@@ -1,13 +1,15 @@
 import pytest
 from http_session import Session
 from itsdangerous import TimestampSigner
+from structlog.testing import capture_logs
 from unittest.mock import Mock, patch
 from wolf.app.middlewares.session import HTTPSession
 
 
 def test_session_repr_hides_the_secrets():
     middleware = HTTPSession(
-        store=Mock(), secret="s3cr3t", salt="p3pp3r", cookie_name="sid")
+        store=Mock(TTL=None), secret="s3cr3t", salt="p3pp3r",
+        cookie_name="sid")
     assert "cookie_name='sid'" in repr(middleware)
     assert "s3cr3t" not in repr(middleware)
     assert "p3pp3r" not in repr(middleware)
@@ -25,7 +27,8 @@ def session_of(middleware, cookie):
 
 
 def test_session_valid_cookie():
-    middleware = HTTPSession(store=Mock(), secret="s3cr3t", salt="p3pp3r")
+    middleware = HTTPSession(
+        store=Mock(TTL=None), secret="s3cr3t", salt="p3pp3r")
     session = session_of(middleware, middleware.manager.sign_id("known"))
     assert session.sid == "known"
     assert not session.new
@@ -34,21 +37,24 @@ def test_session_valid_cookie():
 @pytest.mark.parametrize("cookie", (
     "garbage", "known.garbage", "known.date.garbage", "...", "é.é"))
 def test_session_invalid_cookie(cookie):
-    middleware = HTTPSession(store=Mock(), secret="s3cr3t", salt="p3pp3r")
+    middleware = HTTPSession(
+        store=Mock(TTL=None), secret="s3cr3t", salt="p3pp3r")
     session = session_of(middleware, cookie)
     assert session.new
     assert session.sid not in cookie
 
 
 def test_session_cookie_of_another_secret():
-    middleware = HTTPSession(store=Mock(), secret="s3cr3t", salt="p3pp3r")
-    other = HTTPSession(store=Mock(), secret="other", salt="p3pp3r")
+    middleware = HTTPSession(
+        store=Mock(TTL=None), secret="s3cr3t", salt="p3pp3r")
+    other = HTTPSession(
+        store=Mock(TTL=None), secret="other", salt="p3pp3r")
     assert session_of(middleware, other.manager.sign_id("known")).new
 
 
 def test_session_expired_cookie():
     middleware = HTTPSession(
-        store=Mock(), secret="s3cr3t", salt="p3pp3r", TTL=10)
+        store=Mock(TTL=None), secret="s3cr3t", salt="p3pp3r", TTL=10)
     with patch.object(TimestampSigner, "get_timestamp", return_value=1000):
         cookie = middleware.manager.sign_id("known")
     assert session_of(middleware, cookie).new
@@ -60,7 +66,7 @@ def test_session_expired_cookie():
     (False, False, False, 200, False, False),
     (False, True, False, 200, True, True),
     (False, False, True, 200, True, True),
-    # The cookie of a known one is always renewed.
+    # The cookie of a known one is renewed, since it is read.
     (True, False, False, 200, False, True),
     (True, True, False, 200, False, True),
     (True, False, True, 200, True, True),
@@ -70,7 +76,7 @@ def test_session_expired_cookie():
 ))
 def test_session_persistence(
         known, save_new_empty, change, status, saved, sent):
-    store = Mock()
+    store = Mock(TTL=None)
     store.get.return_value = {}
     middleware = HTTPSession(
         store=store, secret="s3cr3t", salt="p3pp3r",
@@ -83,6 +89,7 @@ def test_session_persistence(
 
     def handler(request):
         (_, session), _ = request.context.register_local_value.call_args
+        session.get("key")
         if change:
             session["key"] = "value"
         return Mock(status=status, cookies={})
@@ -94,7 +101,7 @@ def test_session_persistence(
 
 def test_session_touch():
     """A session that is only read lasts as long as its cookie."""
-    store = Mock()
+    store = Mock(TTL=None)
     store.get.return_value = {"key": "value"}
     middleware = HTTPSession(store=store, secret="s3cr3t", salt="p3pp3r")
     known = {"sid": middleware.manager.sign_id("known")}
@@ -108,7 +115,7 @@ def test_session_touch():
             handler(session)
             return Mock(status=status, cookies={})
 
-        middleware(view)(request)
+        return "sid" in middleware(view)(request).cookies
 
     def read(session):
         session.get("key")
@@ -117,21 +124,21 @@ def test_session_touch():
         session["key"] = "other"
 
     for status in (200, 404):
-        call(read, status=status)
+        assert call(read, status=status)
         store.touch.assert_called_once_with("known")
         store.set.assert_not_called()
 
-    # Not read: the store is not used at all.
-    call(lambda session: None)
+    # Not read: the store is not used at all, and the cookie is not renewed.
+    assert not call(lambda session: None)
     assert not store.mock_calls
 
     # The change is saved, which is enough.
-    call(change)
+    assert call(change)
     store.set.assert_called_once()
     store.touch.assert_not_called()
 
     # The change is dropped, but the session is still in use.
-    call(change, status=400)
+    assert call(change, status=400)
     store.set.assert_not_called()
     store.touch.assert_called_once_with("known")
 
@@ -139,3 +146,26 @@ def test_session_touch():
     for handler in (read, change):
         call(handler, cookies=None, status=400)
         assert not store.mock_calls
+
+
+@pytest.mark.parametrize("store_TTL, options, expected, warned", (
+    (3000, {}, 3000, False),
+    (3000, {"TTL": 3000}, 3000, False),
+    (3000, {"TTL": 60}, 60, True),
+    # These sessions never expire in the store.
+    (None, {}, 3600, False),
+    (0, {}, 3600, False),
+    (0, {"TTL": 60}, 60, False),
+))
+def test_session_lifetime(store_TTL, options, expected, warned):
+    with capture_logs() as logs:
+        middleware = HTTPSession(
+            store=Mock(TTL=store_TTL), secret="s3cr3t", salt="p3pp3r",
+            **options)
+    assert middleware.TTL == middleware.manager.TTL == expected
+    assert [log["log_level"] for log in logs] == ["warning"] * warned
+
+
+def test_session_store_without_lifetime():
+    middleware = HTTPSession(store=object(), secret="s3cr3t", salt="p3pp3r")
+    assert middleware.TTL == 3600

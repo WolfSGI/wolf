@@ -9,15 +9,25 @@ from http_session import Store, Session
 logger = structlog.get_logger("wolf.app.middlewares.session")
 
 
+# In seconds, for the cookies of a store whose sessions never expire.
+DEFAULT_TTL = 3600
+
+
 @dataclass(kw_only=True)
 class HTTPSession:
+    """Give a session to each request, and keep it between them.
+
+    The cookie lasts as long as the session in the store: without a `TTL`, it
+    uses the one of the store. Both are extended by the requests that use the
+    session, and only by them.
+    """
     store: Store
     # They sign the cookies: they must not end up in a log.
     secret: str = field(repr=False)
     samesite: SameSite = SameSite.lax
     httponly: bool = True
     digest: str = HashAlgorithm.sha1.name
-    TTL: int = 3600
+    TTL: int | None = None
     cookie_name: str = "sid"
     secure: bool = True
     save_new_empty: bool = False
@@ -25,6 +35,13 @@ class HTTPSession:
     domain: str | None = None
 
     def __post_init__(self):
+        store_TTL = getattr(self.store, "TTL", None)
+        if self.TTL is None:
+            self.TTL = store_TTL or DEFAULT_TTL
+        elif store_TTL and store_TTL != self.TTL:
+            logger.warning(
+                f"The session cookie lasts {self.TTL} seconds, but the store "
+                f"keeps the sessions for {store_TTL} seconds.")
         self.manager = SignedCookieManager(
             self.store,
             self.secret,
@@ -68,7 +85,8 @@ class HTTPSession:
                 # Nothing to save: only its lifetime is extended, like that of
                 # the cookie.
                 self.store.touch(session.sid)
-            elif session.new and not session.modified:
+            elif not session.modified:
+                # Unused, or new and empty: the cookie is not extended either.
                 return response
 
             response.cookies[self.cookie_name] = self.manager.cookie(
