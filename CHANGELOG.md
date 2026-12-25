@@ -101,3 +101,8 @@ applications made with an earlier version of the repository.
 - `TrajectResolver.path_for` accepts the `parent` of the target.
 - `HTTPSession` warns when it has no `salt`: the HTTP sessions are lost at
   each restart.
+- `ResourceManager` answers 304, without the file, when the browser already has
+  it. The browser asks each time, unless another `cache_control` is given:
+  `ResourceManager(repository, "/static", cache_control="max-age=3600")`.
+- A static file that changes while the application is running is sent whole:
+  its `Content-Length` was the one of the start.
