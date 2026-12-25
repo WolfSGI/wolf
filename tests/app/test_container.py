@@ -158,6 +158,23 @@ def test_suppress_context_exit(registry, register, closed):
     assert closed == [(Second, None), (First, None)]
 
 
+@pytest.mark.parametrize("phase, told", (
+    (Phase.DEFAULT, False),
+    (Phase.COMMIT, True),
+    (Phase.AFTER_COMMIT, True),
+    (Phase.RELEASE, False),
+))
+def test_phases_that_are_always_told(registry, register, closed, phase, told):
+    """Without the flag of svcs, which is easily forgotten."""
+    register(First, phase=phase, suppress_context_exit=True)
+    error = HTTPError(400)
+    with pytest.raises(HTTPError):
+        with RequestContainer(registry) as container:
+            container.get(First)
+            raise error
+    assert closed == [(First, error if told else None)]
+
+
 @pytest.mark.parametrize("order", list(permutations((First, Second, Third))))
 def test_no_phase(registry, register, closed, order):
     """Without a phase: the reverse order of the creation, as svcs does."""

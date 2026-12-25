@@ -22,16 +22,27 @@ a 500, as it does for an error of the view.
 Writing a service
 -----------------
 
-- Register it with `suppress_context_exit=False` if it saves or sends
-  something once the view has succeeded. svcs hides the errors of the request
-  from the services by default: such a service would believe that everything
-  went well, and save the work of a request that failed.
+- Tell when it has to be closed, if it commits or if it can't be undone: see
+  the phases below. It is then told when the request has failed.
+
+- svcs hides the errors of the request from the other services by default. One
+  that saves something in another phase needs `suppress_context_exit=False`
+  when it is registered: it would otherwise believe that everything went well,
+  and save the work of a request that failed.
 
 - An error raised while closing means "the request failed". If it doesn't
   matter, such as a temporary file that is already gone, the service has to
   catch it.
 
-- Tell when it has to be closed, if it commits or if it can't be undone.
+
+What a failure is
+-----------------
+
+An error raised by the view, a `HTTPError` included. A response is an answer,
+whatever its status::
+
+    raise HTTPError(400)  # Nothing is committed nor sent.
+    return Response(400)  # What the view did before is committed.
 
 
 The closing phases
@@ -61,9 +72,8 @@ The phase is declared on the function that makes the service::
 Within a phase, they are closed in the reverse order of their creation: a
 service can use those it requested when it was created.
 
-When a service fails, those that remain are told, as if the view had failed
-(they need `suppress_context_exit=False` too). A commit that fails thus
-prevents the mails from being sent.
+When a service fails, those that remain are told, as if the view had failed. A
+commit that fails thus prevents the mails from being sent.
 
 While it is closed, a service can only use those that are still open: the ones
 of a later phase, and the ones of its own phase created before it. Nothing
@@ -103,6 +113,11 @@ class Phase(IntEnum):
     RELEASE = 3
 
 
+# Their services save or send something: they always have to know that the
+# request has failed, even if `suppress_context_exit` was forgotten.
+TOLD = frozenset((Phase.COMMIT, Phase.AFTER_COMMIT))
+
+
 def closing[F: Callable](phase: Phase) -> Callable[[F], F]:
     """Declare the phase in which the services of a factory are closed."""
 
@@ -111,6 +126,10 @@ def closing[F: Callable](phase: Phase) -> Callable[[F], F]:
         return factory
 
     return declare
+
+
+def phase_of(service: svcs.RegisteredService) -> Phase:
+    return getattr(service.factory, "__closing_phase__", Phase.DEFAULT)
 
 
 class RequestContainer(svcs.Container):
@@ -123,9 +142,7 @@ class RequestContainer(svcs.Container):
         """The index of the last created service of the earliest phase."""
         def order(index: int):
             service, _ = self._on_close[index]
-            phase = getattr(
-                service.factory, "__closing_phase__", Phase.DEFAULT)
-            return phase, -index
+            return phase_of(service), -index
 
         return min(range(len(self._on_close)), key=order)
 
@@ -145,7 +162,10 @@ class RequestContainer(svcs.Container):
         while self._on_close:
             service, manager = self._on_close.pop(self._next_to_close())
             try:
-                service.close(manager, exc_type, exc_val, exc_tb)
+                if phase_of(service) in TOLD:
+                    manager.__exit__(exc_type, exc_val, exc_tb)
+                else:
+                    service.close(manager, exc_type, exc_val, exc_tb)
             except Exception as err:
                 # Formatted here: the logger could show the local variables,
                 # hence read objects whose service is closed.

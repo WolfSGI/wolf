@@ -81,10 +81,7 @@ class PostOffice(Installable):
         self.mailbox = Maildir(path)
 
     def install(self, application):
-        # svcs hides the errors from the services by default: without the
-        # flag, the messages would be sent even though the request failed.
-        application.services.register_factory(
-            Mailman, self.mailer, suppress_context_exit=False)
+        application.services.register_factory(Mailman, self.mailer)
 
     @closing(Phase.AFTER_COMMIT)
     @contextmanager
