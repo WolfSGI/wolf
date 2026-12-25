@@ -8,19 +8,19 @@ version = "0.1"
 authors = [
     {name = "Souheil Chelfouh", email = "trollfot@gmail.com"},
 ]
-requires-python = ">=3.11"
+requires-python = ">=3.13"
 classifiers = ["License :: OSI Approved :: MIT License"]
 dependencies = [
   "annotated-types",
-  "authsources >= 0.4",
+  "authsources >= 0.5",
   "autorouting >= 0.4",
   "beartype",
   "blinker",
   "chameleon_rs",
-  "fct_annotate",
+  "fct_annotate >= 0.3",
   "frozendict",
-  "html_resources",
-  "http_session",
+  "html_resources >= 0.1",
+  "http_session >= 0.4",
   "itsdangerous",
   "jsonschema_rs",
   "kettu >= 0.4",
@@ -29,7 +29,7 @@ dependencies = [
   "pyhamcrest",
   "signature_registries >= 0.2",
   "structlog",
-  "svcs",
+  "svcs >= 26.1",
   "vernacular >= 0.4",
   "wrapt",
 ]
