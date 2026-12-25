@@ -5,6 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "wolf"
 version = "0.1"
+readme = "README.md"
 authors = [
     {name = "Souheil Chelfouh", email = "trollfot@gmail.com"},
 ]
@@ -24,9 +25,7 @@ dependencies = [
   "itsdangerous",
   "jsonschema_rs",
   "kettu >= 0.4",
-  "orderedsets",
   "orjson",
-  "pyhamcrest",
   "signature_registries >= 0.2",
   "structlog",
   "svcs >= 26.1",
@@ -46,5 +45,6 @@ test = [
 
 [tool.setuptools.packages.find]
 where = ["src"]
-include = ["wolf"]
-namespaces = false
+include = ["wolf*"]
+# `wolf.abc` has no `__init__.py`.
+namespaces = true
