@@ -94,11 +94,13 @@ class Response(WSGICallable, ResponseProtocol):
             yield content
 
     # The type of the content is only a default: the headers can have another.
+    # The status is given by name, as it comes first in `Response`.
 
     @classmethod
     def json(
             cls,
             data: Any,
+            *,
             status: HTTPCode = 200,
             headers: HeadersT | None = None,
     ) -> "Response":
@@ -111,6 +113,7 @@ class Response(WSGICallable, ResponseProtocol):
     def html(
             cls,
             body: str | bytes,
+            *,
             status: HTTPCode = 200,
             headers: HeadersT | None = None,
     ) -> "Response":
@@ -123,12 +126,13 @@ class Response(WSGICallable, ResponseProtocol):
     def redirect(
             cls,
             location: str,
+            *,
             status: HTTPCode = 303,
             headers: HeadersT | None = None,
     ) -> "Response":
         if status not in REDIRECT_STATUSES:
             raise ValueError(f"{status}: unknown redirection code.")
-        response = cls(status, None, headers)
+        response = cls(status, headers=headers)
         response.headers.location = location
         return response
 

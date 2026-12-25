@@ -17,7 +17,8 @@ def test_json(data, body):
 
 
 def test_json_with_another_type():
-    response = Response.json({"title": "Conflict"}, 409, PROBLEM)
+    response = Response.json(
+        {"title": "Conflict"}, status=409, headers=PROBLEM)
     assert response.status == 409
     assert response.headers == PROBLEM
 
@@ -28,7 +29,8 @@ def test_html():
     assert response.headers == {
         "Content-Type": "text/html;charset=utf-8", "X-Name": "value"}
     xhtml = {"Content-Type": "application/xhtml+xml"}
-    assert Response.html("<p/>", 404, xhtml).headers == xhtml
+    response = Response.html("<p/>", status=404, headers=xhtml)
+    assert (response.status, response.headers) == (404, xhtml)
 
 
 def test_redirect():
@@ -38,6 +40,17 @@ def test_redirect():
     assert Response.redirect("/login", status=307).status == 307
     with pytest.raises(ValueError, match="200: unknown redirection code."):
         Response.redirect("/login", status=200)
+
+
+@pytest.mark.parametrize("create, arguments", (
+    (Response.json, (200, {})),
+    (Response.html, (200, "<p/>")),
+    (Response.redirect, ("/login", 303)),
+))
+def test_status_is_given_by_name(create, arguments):
+    """Not confused with the content, whose place is the first one."""
+    with pytest.raises(TypeError, match="positional argument"):
+        create(*arguments)
 
 
 @pytest.mark.parametrize("name", ("json", "html", "redirect"))
