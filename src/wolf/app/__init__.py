@@ -18,7 +18,8 @@ logger = structlog.get_logger("wolf.app")
 Response  # Exposed.
 
 
-@dataclass(kw_only=True, repr=False)
+# An application is only equal to itself, and can be the key of a dict.
+@dataclass(kw_only=True, repr=False, eq=False)
 class Application(Node):
     resolver: URIResolver
     request_cls: type[Request] = Request
