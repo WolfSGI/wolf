@@ -10,7 +10,8 @@ class Lifecycle(NamedTuple):
     - `on_request`: a request was created. It is not bound to the services
       yet: `request.get` can't be used.
     - `on_response`: the view and the middlewares gave a response. The
-      services are still open: an error here prevents them from being saved.
+      services are still open: an error here prevents the SQL session from
+      being committed, but the HTTP session is already saved.
     - `on_error`: an unexpected error became a 500. The services are closed.
       A `HTTPError` is an answer, it is not announced.
 
@@ -19,7 +20,8 @@ class Lifecycle(NamedTuple):
 
         def audit(handler):
             def audited(request, *args, **kwargs):
-                request.get(Session).add(Visit(path=request.path))
+                sqlsession = request.get(Session)  # That of sqlmodel.
+                sqlsession.add(Visit(path=request.path))
                 return handler(request, *args, **kwargs)
             return audited
 

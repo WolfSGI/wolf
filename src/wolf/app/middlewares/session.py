@@ -16,10 +16,11 @@ DEFAULT_TTL = 3600
 
 @dataclass(kw_only=True)
 class HTTPSession:
-    """Give a session to each request, and keep it between them.
+    """Give a HTTP session to each request, and keep it between them.
 
-    A response saves the session, whatever its status. An error saves nothing,
-    a `HTTPError` included: this is also the rule of the services.
+    A response saves the HTTP session, whatever its status. An error doesn't,
+    a `HTTPError` included. The SQL session follows the same rule, but later:
+    it is committed when the services are closed. See `wolf.app.container`.
 
     The cookie lasts as long as the session in the store: without a `TTL`, it
     uses the one of the store. Both are extended by the requests that use the

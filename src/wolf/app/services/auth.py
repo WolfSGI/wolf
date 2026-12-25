@@ -61,7 +61,7 @@ class BaseAuthenticator(Installable, Authenticator):
         if (info := self.get_stored_info(request)) is not None:
             source = self.sources.get(info['source_id'])
             if source is None:
-                # The session can be older than the current configuration.
+                # The HTTP session can be older than the current configuration.
                 logger.warning(f"Source {info['source_id']} is unknown.")
             elif Getter in source:
                 bound = source.bind(request=request)
@@ -101,7 +101,7 @@ class SessionAuthenticator(BaseAuthenticator):
         return session.get(self.user_key, None)
 
     def renew(self, session: Session) -> None:
-        """Change the id of a session, and keep its data.
+        """Change the id of the HTTP session, and keep its data.
 
         The one that logs in may not have received its id from us, but from
         someone who would then be logged in too. The middleware removes the

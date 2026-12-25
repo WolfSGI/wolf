@@ -38,7 +38,7 @@ class Response(WSGICallable, ResponseProtocol):
 
     A view that refuses to answer raises a `HTTPError` instead, whatever the
     depth: the application turns it into a response, and the services that
-    were about to save something are told about the failure.
+    were about to save data or send something are told about the failure.
 
     The views of an application can use this class directly. A reusable
     package should prefer `request.response_cls`: the application may have

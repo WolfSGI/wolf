@@ -9,10 +9,13 @@ view has answered. That is where some of them do their actual work::
             yield session     # The view works.
             session.commit()  # The services are being closed.
 
+This is a SQL session. Three things are easily confused here: see "What is
+saved, and when" below.
+
 This happens before anything is sent to the client: there is still time to
 answer with an error. But `svcs.Container` only logs what a service raises
 while it is closed. For a service that merely releases a resource, that is
-harmless. Here the commit failed, nothing was saved, and the client would
+harmless. Here the SQL commit failed, no data was saved, and the client would
 receive the "200 OK" of the view.
 
 `RequestContainer` raises that error instead, and the application answers with
@@ -22,8 +25,9 @@ a 500, as it does for an error of the view.
 Writing a service
 -----------------
 
-- Tell when it has to be closed, if it commits or if it can't be undone: see
-  the phases below. It is then told when the request has failed.
+- Tell when it has to be closed, if it saves the data of the request, as a SQL
+  commit does, or if it can't be undone: see the phases below. It is then told
+  when the request has failed.
 
 - svcs hides the errors of the request from the other services by default. One
   that saves something in another phase needs `suppress_context_exit=False`
@@ -41,10 +45,10 @@ What a failure is
 An error raised by the view, a `HTTPError` included. A response is an answer,
 whatever its status::
 
-    raise HTTPError(400)  # Nothing is committed nor sent.
-    return Response(400)  # What the view did before is committed.
+    raise HTTPError(400)  # No SQL commit, no mail.
+    return Response(400)  # The SQL session is committed, the mails are sent.
 
-`HTTPSession` follows the same rule.
+`HTTPSession` follows the same rule when it saves the HTTP session.
 
 
 The closing phases
@@ -56,12 +60,14 @@ requested them:
 1. `Phase.DEFAULT`: those that declare nothing. What can fail is done here,
    while everything can still be cancelled: storing a file, writing a log
    with the SQL session...
-2. `Phase.COMMIT`: once everything else has succeeded.
-3. `Phase.AFTER_COMMIT`: what can't be undone, or only makes sense once the
-   data is saved: sending a mail, queuing a job, clearing a cache...
+2. `Phase.COMMIT`: the services that make the data of the request permanent,
+   once the first phase has succeeded. It is not tied to a database: wolf_sql
+   commits its SQL session here.
+3. `Phase.AFTER_COMMIT`: what can't be undone, or only makes sense once this
+   data is permanent: sending a mail, queuing a job, clearing a cache...
 4. `Phase.RELEASE`: what protects or serves the other phases. A lock released
-   earlier would be free before the commit: another request could take it, and
-   read what is about to change. Also a temporary folder holding the
+   earlier would be free before the second phase: another request could take
+   it, and read what is about to change. Also a temporary folder holding the
    attachments of a mail, or a timer for the whole request.
 
 The phase is declared on the function that makes the service::
@@ -75,7 +81,7 @@ Within a phase, they are closed in the reverse order of their creation: a
 service can use those it requested when it was created.
 
 When a service fails, those that remain are told, as if the view had failed. A
-commit that fails thus prevents the mails from being sent.
+SQL commit that fails thus prevents the mails from being sent.
 
 While it is closed, a service can only use those that are still open: the ones
 of a later phase, and the ones of its own phase created before it. Nothing
@@ -84,11 +90,33 @@ messages would use a session already closed: that of wolf_sql raises an error,
 another one could lose what is written.
 
 
+What is saved, and when
+-----------------------
+
+The phases are only about the services. What a middleware saves is saved
+before all of them:
+
+- The HTTP session is saved by `HTTPSession`, a middleware, once the view has
+  answered: before the first phase.
+
+- The transaction of the `transaction` module, used by the ZODB, is committed
+  by a middleware too, in the examples: before the first phase. The connection
+  to the ZODB is a service, but closing it commits nothing.
+
+- The SQL session is a service: wolf_sql commits it in `Phase.COMMIT`.
+
+If a middleware fails to save, the services are told, and the SQL session is
+not committed. The opposite is not true: once the services are being closed, a
+failure can't cancel what the middlewares have saved.
+
+Between two middlewares, the last one of the list saves first.
+
+
 Streaming a response
 --------------------
 
 A stream is read once the services are closed: that is what allows a 500 if
-the commit fails. It can't use those of the view, but it can have its own::
+the SQL commit fails. It can't use those of the view, but it can have its own::
 
     def export(request):
         services = request.services.registry
@@ -109,16 +137,16 @@ session, is not there: read it in the view.
 What the phases can't do
 ------------------------
 
-- Cancel a commit. If a mail can't be sent after it, the client receives a
-  500 although the data is saved. The same goes for an error in `RELEASE`.
-  When it matters, save the message with the data, and send it later from a
-  queue.
+- Cancel what `Phase.COMMIT` did. If a mail can't be sent after the SQL
+  commit, the client receives a 500 although the data is saved. The same goes
+  for an error in `RELEASE`. When it matters, save the message with the data,
+  and send it later from a queue.
 
 - Cancel what the first phase did outside of the database. A file stored
-  before a failing commit remains, unless its service removes it.
+  before a failing SQL commit remains, unless its service removes it.
 
-- Include the HTTP session: its middleware saves it before the services are
-  closed. A flash message can remain there after a failing commit.
+- Cancel what a middleware saved. A flash message can remain in the HTTP
+  session after a failing SQL commit.
 """
 import structlog
 import svcs
@@ -138,7 +166,7 @@ class Phase(IntEnum):
     RELEASE = 3
 
 
-# Their services save or send something: they always have to know that the
+# Their services save data or send something: they always have to know that the
 # request has failed, even if `suppress_context_exit` was forgotten.
 TOLD = frozenset((Phase.COMMIT, Phase.AFTER_COMMIT))
 

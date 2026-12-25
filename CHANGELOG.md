@@ -50,25 +50,30 @@ applications made with an earlier version of the repository.
 
 **Services**
 
-- A service that commits, or that does something that can't be undone, has to
-  tell when it is closed: `@closing(Phase.COMMIT)` or
-  `@closing(Phase.AFTER_COMMIT)` on its factory. It then receives the error of
-  the request, a `HTTPError` included, and can roll back. The others are
-  closed as if nothing had failed. See `wolf.app.container`.
-- `PostOffice` doesn't send the mails of a request that failed, a `HTTPError`
-  included. Return a response to refuse something and still send them.
-- When a service fails while it is closed, the client receives a 500. The
-  error was only logged.
+- A service that saves the data of the request when it is closed, or that does
+  something that can't be undone, has to declare it on its factory, with
+  `@closing(Phase.COMMIT)` or `@closing(Phase.AFTER_COMMIT)`. It then receives
+  the error of the request, a `HTTPError` included, and can give up. The
+  others are closed as if nothing had failed. See `wolf.app.container`.
+- The SQL session of `wolf_sql` is committed in `Phase.COMMIT`, unless the
+  request has failed.
+- `PostOffice` sends the mails after the SQL commit, in `Phase.AFTER_COMMIT`,
+  and doesn't send those of a request that failed. A `HTTPError` is a failure:
+  return a response to refuse something and still send them.
+- When a service fails while it is closed, like a SQL commit, the client
+  receives a 500. The error was only logged.
+- The phases don't concern what a middleware saves, before the services are
+  closed: the HTTP session, or the transaction of the `transaction` module.
 
-**Sessions and authorization**
+**HTTP sessions and authorization**
 
-- `HTTPSession` saves the session of any response, a 4xx included. It only
-  used to save it below 400. An error still saves nothing.
-- Without a `TTL`, the session cookie lasts as long as the sessions of the
-  store, instead of one hour.
-- The session cookie is only sent to the host that gave it. Set `domain` to
-  share it with the subdomains.
-- The id of the session changes when a user logs in or out.
+- `HTTPSession` saves the HTTP session for any response, a 4xx included. It
+  only used to save it below 400. An error still prevents it.
+- Without a `TTL`, the cookie of the HTTP session lasts as long as the
+  sessions of the store, instead of one hour.
+- This cookie is only sent to the host that gave it. Set `domain` to share it
+  with the subdomains.
+- The id of the HTTP session changes when a user logs in or out.
 - `Protected` leaves open the login page, and what is under it.
 
 **Resolvers and rendering**
@@ -94,5 +99,5 @@ applications made with an earlier version of the repository.
 - `request.url_for` returns the URL of a view, with any resolver.
 - `TraversingResolver.path_for` is available.
 - `TrajectResolver.path_for` accepts the `parent` of the target.
-- `HTTPSession` warns when it has no `salt`: the sessions are lost at each
-  restart.
+- `HTTPSession` warns when it has no `salt`: the HTTP sessions are lost at
+  each restart.
