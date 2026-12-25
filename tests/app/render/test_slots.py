@@ -2,8 +2,11 @@ import pytest
 from prejudice.errors import ConstraintError
 from svcs import Registry
 from webtest.app import TestRequest as EnvironBuilder
+from wolf.app import Application
 from wolf.app.request import Request
+from wolf.rendering.templates import Templates
 from wolf.rendering.ui import UI, query_slot
+from wolf.resolvers.routing import RouteResolver
 
 
 class View:
@@ -128,3 +131,16 @@ def test_slot_ambiguous(ui, render):
     assert render("menu") == "menu"
     with pytest.raises(LookupError):
         render("menu", view=Both())
+
+
+def test_slot_in_a_template_loaded_before_the_ui(tmp_path):
+    (tmp_path / "page.pt").write_text(
+        '<p tal:content="structure slot:menu" />')
+    template = Templates(tmp_path)["page"]
+    ui = UI()
+    ui.slots.register(..., name="menu")(lambda request, **kwargs: "menu")
+    application = Application(resolver=RouteResolver())
+    application.use(ui)
+    request = Request(EnvironBuilder.blank("/").environ)
+    with request.open(application.services):
+        assert template.render(request=request) == "<p>menu</p>"

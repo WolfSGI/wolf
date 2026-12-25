@@ -91,6 +91,10 @@ class SlotExpr:
         return [ast.Assign(targets=[target], value=value)]
 
 
+# Not when an UI is installed: a template can be loaded before.
+EXPRESSION_TYPES["slot"] = SlotExpr
+
+
 @dataclass(kw_only=True, slots=True, repr=False)
 class UI(Installable):
     __provides__ = ["UI"]
@@ -113,8 +117,6 @@ class UI(Installable):
 
     def install(self, application):
         application.services.register_value(UI, self)
-        if "slot" not in EXPRESSION_TYPES:
-            EXPRESSION_TYPES["slot"] = SlotExpr
 
     def __or__(self, other: "UI"):
         if not isinstance(other, UI):
