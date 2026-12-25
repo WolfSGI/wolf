@@ -48,3 +48,20 @@ def test_login_url():
     assert call(no_anonymous, "/admin") == "redirect to /root/login"
     assert call(no_anonymous, "/login") == "OK"
     assert call(no_anonymous, "/login2") == "redirect to /root/login"
+
+
+def test_several_urls():
+    urls = {"/a", "/b/c", "/d/"}
+    protected = Protected(protected_urls=urls)
+    no_anonymous = NoAnonymous(allowed_urls=urls)
+    for path in ("/a", "/a/x/y", "/b/c", "/b/c/d", "/d", "/d/e"):
+        assert call(protected, path) == 401, path
+        assert call(no_anonymous, path) == "OK", path
+    for path in ("/", "/b", "/b/cc", "/c", "/x/a", "/dd"):
+        assert call(protected, path) == "OK", path
+        assert call(no_anonymous, path) == 401, path
+
+
+def test_without_urls():
+    assert call(Protected(), "/admin") == "OK"
+    assert call(NoAnonymous(), "/") == 401

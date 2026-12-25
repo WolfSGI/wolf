@@ -8,13 +8,32 @@ from wolf.abc.request import RequestProtocol
 from wolf.abc.response import ResponseProtocol
 
 
+def is_under(path: str, urls: frozenset[PurePosixPath]) -> bool:
+    """Whether a path is one of the URLs, or is below one of them."""
+    path = PurePosixPath(path)
+    return not urls.isdisjoint((path, *path.parents))
+
+
+def refuse_anonymous(
+        request: RequestProtocol, login_url: str | None
+) -> ResponseProtocol | None:
+    """Lead to the login page, if there is one. A known user is accepted."""
+    user = request.get(User, default=None)
+    if user is not None and user is not anonymous:
+        return None
+    if login_url is None:
+        raise HTTPError(401)
+    return request.response_cls.redirect(request.root_path + login_url)
+
+
 @dataclass(kw_only=True)
 class NoAnonymous:
+    """Everything needs a user, except what is under the allowed URLs."""
     allowed_urls: set[str] = field(default_factory=set)
     login_url: str | None = None
 
     def __post_init__(self):
-        allowed = set((PurePosixPath(url) for url in self.allowed_urls))
+        allowed = {PurePosixPath(url) for url in self.allowed_urls}
         if self.login_url is not None:
             allowed.add(PurePosixPath(self.login_url))
         self.unprotected = frozenset(allowed)
@@ -24,19 +43,10 @@ class NoAnonymous:
         def checker(
                 request: RequestProtocol, *args, **kwargs
         ) -> ResponseProtocol:
-            # we skip unnecessary checks if it's not protected.
-            path = PurePosixPath(request.path)
-            for bypass in self.unprotected:
-                if path.is_relative_to(bypass):
-                    return handler(request, *args, **kwargs)
-
-            user = request.get(User, default=None)
-            if user is None or user is anonymous:
-                if self.login_url is None:
-                    raise HTTPError(401)
-                return request.response_cls.redirect(
-                    request.root_path + self.login_url
-                )
+            if not is_under(request.path, self.unprotected):
+                refusal = refuse_anonymous(request, self.login_url)
+                if refusal is not None:
+                    return refusal
             return handler(request, *args, **kwargs)
 
         return checker
@@ -44,29 +54,23 @@ class NoAnonymous:
 
 @dataclass(kw_only=True)
 class Protected:
+    """Only what is under the protected URLs needs a user."""
     protected_urls: set[str] = field(default_factory=set)
     login_url: str | None = None
 
     def __post_init__(self):
-        protected = set((PurePosixPath(url) for url in self.protected_urls))
-        self.protected = frozenset(protected)
+        self.protected = frozenset(
+            PurePosixPath(url) for url in self.protected_urls)
 
     def __call__(self, handler):
         @wraps(handler)
         def checker(
                 request: RequestProtocol, *args, **kwargs
         ) -> ResponseProtocol:
-            # we skip unnecessary checks if it's not protected.
-            path = PurePosixPath(request.path)
-            for protected in self.protected:
-                if path.is_relative_to(protected):
-                    user = request.get(User, default=None)
-                    if user is None or user is anonymous:
-                        if self.login_url is None:
-                            raise HTTPError(401)
-                        return request.response_cls.redirect(
-                            request.root_path + self.login_url
-                        )
-
+            if is_under(request.path, self.protected):
+                refusal = refuse_anonymous(request, self.login_url)
+                if refusal is not None:
+                    return refusal
             return handler(request, *args, **kwargs)
+
         return checker
