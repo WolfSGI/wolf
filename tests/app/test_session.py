@@ -27,6 +27,24 @@ def session_of(middleware, cookie):
     return session
 
 
+def test_session_without_a_salt():
+    """Accepted, with a warning: the sessions don't survive a restart."""
+    def start(**options):
+        return HTTPSession(store=Mock(TTL=None), secret="s3cr3t", **options)
+
+    with capture_logs() as logs:
+        first, second = start(), start()
+    assert [log["log_level"] for log in logs] == ["warning"] * 2
+    cookie = first.manager.sign_id("known")
+    assert not session_of(first, cookie).new
+    assert session_of(second, cookie).new
+
+    with capture_logs() as logs:
+        first, second = start(salt="p3pp3r"), start(salt="p3pp3r")
+    assert logs == []
+    assert not session_of(second, first.manager.sign_id("known")).new
+
+
 def test_session_valid_cookie():
     middleware = HTTPSession(
         store=Mock(TTL=None), secret="s3cr3t", salt="p3pp3r")

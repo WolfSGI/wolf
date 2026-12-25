@@ -37,6 +37,9 @@ class HTTPSession:
     cookie_name: str = "sid"
     secure: bool = True
     save_new_empty: bool = False
+    # Set it in production. Without one, it is random: the sessions are lost at
+    # each restart, which is handy for tests, and the processes that are
+    # started separately refuse the cookies of each other.
     salt: str | None = field(default=None, repr=False)
     domain: str | None = None
 
@@ -48,6 +51,11 @@ class HTTPSession:
             logger.warning(
                 f"The session cookie lasts {self.TTL} seconds, but the store "
                 f"keeps the sessions for {store_TTL} seconds.")
+        if self.salt is None:
+            logger.warning(
+                "HTTPSession has no salt, a random one is used: the sessions "
+                "will be lost at the next restart, and are not shared with "
+                "the other processes. Set `salt` to keep them.")
         self.manager = SignedCookieManager(
             self.store,
             self.secret,
