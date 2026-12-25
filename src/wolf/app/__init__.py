@@ -66,7 +66,7 @@ class Application(Node):
 
         request = self.request_cls(environ)
         self.events.lifecycle.on_request.send(self, request=request)
-        with request(self.services):
+        with request.open(self.services):
             try:
                 response = self.endpoint(request)
                 self.events.lifecycle.on_response.send(

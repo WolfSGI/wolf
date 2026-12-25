@@ -56,34 +56,36 @@ class Request(RequestProtocol[WSGIEnviron]):
     response_cls: type[Response] = Response
     body_parser: BodyParser = parser
 
-    context: svcs.Container | None
+    services: svcs.Container | None
     route: MatchedRoute | None
 
     def __init__(self, environ: WSGIEnviron):
         self.environ = environ
-        self.context = None
+        self.services = None
         self.route = None  # Set by the resolver.
 
     @contextmanager
-    def __call__(self, registry: svcs.Registry) -> 'Request':
+    def open(self, registry: svcs.Registry) -> t.Iterator['Request']:
+        """Give access to the services, and close them at the end."""
         for service, factory in REQUEST_SERVICES.items():
             if service not in registry:
                 registry.register_factory(service, factory)
 
         try:
-            with RequestContainer(registry) as context:
-                context.request = self
-                self.context = context
+            with RequestContainer(registry) as services:
+                services.request = self
+                self.services = services
                 yield self
         finally:
             # Its services are closed, even after an error.
-            self.context = None
+            self.services = None
 
     def get(self, t: type[T], *, default=NONE_PROVIDED):
-        if self.context is None:
-            raise NotImplementedError('Context is unavailable.')
+        if self.services is None:
+            raise RuntimeError(
+                "The services are only available while a request is open.")
         try:
-            return self.context.get(t)
+            return self.services.get(t)
         except ServiceNotFoundError:
             if default is NONE_PROVIDED:
                 raise

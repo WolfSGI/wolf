@@ -36,7 +36,7 @@ def test_html_render_no_context():
     def my_view(request):
         return "This is the content"
 
-    with pytest.raises(NotImplementedError):
+    with pytest.raises(RuntimeError):
         my_view(request)
 
 
@@ -49,7 +49,7 @@ def test_html_render_empty_context():
         return "This is the content"
 
     context = Registry()
-    with request(context):
+    with request.open(context):
         response = my_view(request)
 
     assert response.body == 'This is the content'
@@ -77,7 +77,7 @@ def test_html_render_resources():
     resources = BoundResources(path="static")
     context.register_value(BoundResources, resources)
 
-    with request(context):
+    with request.open(context):
         response = my_view(request)
 
     assert response.body == b'\n<html>\n  <head><script src="http://localhost/static/my_lib/hello.js" integrity="sha256-yFZn6wscZfgJynmR6A9NFVN6HMNUwHhfE1TrMnJ2HPA="></script>\n<link rel="stylesheet" href="http://localhost/static/my_lib/example.css" integrity="sha256-ogCX0ULq8M9SOMyenKNy8HjkPNfr9lNokjg7i09IUBs=" />\n</head>\n  <body>This is the content</body>\n</html>\n'
@@ -96,7 +96,7 @@ def test_html_render_without_any_resource():
 
     context = Registry()
     context.register_value(BoundResources, BoundResources(path="static"))
-    with request(context):
+    with request.open(context):
         response = my_view(request)
 
     assert response.body == "This is the content"

@@ -31,7 +31,7 @@ def render(ui):
             "request": request, "view": view, "context": context, "ui": ui
         }, name)
 
-    with request(services):
+    with request.open(services):
         yield render_slot
 
 

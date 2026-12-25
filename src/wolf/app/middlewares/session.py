@@ -73,7 +73,7 @@ class HTTPSession:
             session: Session = self.manager.session_factory(
                 sid, self.manager.store, new=new
             )
-            request.context.register_local_value(Session, session)
+            request.services.register_local_value(Session, session)
             response = handler(request, *args, **kwargs)
 
             if session.new and self.save_new_empty:

@@ -57,7 +57,7 @@ def test_request_services_values():
     registry = Registry()
     first = Request(create_environ("first"))
     second = Request(create_environ("second"))
-    with first(registry), second(registry):
+    with first.open(registry), second.open(registry):
         for request in (first, second):
             assert request.get(Request) is request
             assert request.get(Query) is request.query
@@ -71,14 +71,14 @@ def test_request_services_of_the_application():
     query = Query({"name": ("mine",)})
     registry.register_value(Query, query)
     request = Request(create_environ("other"))
-    with request(registry):
+    with request.open(registry):
         assert request.get(Query) is query
         assert request.get(Data) is request.data
 
 
 def test_request_services_route_not_resolved_yet():
     request = Request(create_environ("name"))
-    with request(Registry()):
+    with request.open(Registry()):
         assert request.get(MatchedRoute, default=None) is None
         with pytest.raises(ServiceNotFoundError):
             request.get(MatchedRoute)
@@ -90,7 +90,7 @@ def test_request_services_route_not_resolved_yet():
 
 def test_request_service_outside_of_a_request():
     registry = Registry()
-    with Request(create_environ("name"))(registry):
+    with Request(create_environ("name")).open(registry):
         pass
     # The registry is known, but not the request.
     with Container(registry) as container:

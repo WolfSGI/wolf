@@ -83,12 +83,12 @@ def test_blank_context():
     environ = EnvironBuilder.blank('/', method='GET').environ
     request = Request(environ)
 
-    with pytest.raises(NotImplementedError):
+    with pytest.raises(RuntimeError):
         request.get(Cookies)
 
     context = Registry()
-    with request(context):
-        assert request.context.registry is context
+    with request.open(context):
+        assert request.services.registry is context
         assert request.get(Cookies) is request.cookies
         assert request.get(Query) is request.query
         assert request.get(Request) is request
@@ -99,4 +99,4 @@ def test_blank_context():
 
         assert request.get(MockService, default=None) is None
 
-    assert request.context is None
+    assert request.services is None

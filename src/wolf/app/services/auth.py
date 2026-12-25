@@ -111,7 +111,7 @@ class SessionAuthenticator(BaseAuthenticator):
             user_id=user.id,
             source_id=source_id
         )
-        request.context.register_local_value(User, user)
+        request.services.register_local_value(User, user)
         if source_id:
-            request.context.register_local_value(
+            request.services.register_local_value(
                 Source, self.sources[source_id])

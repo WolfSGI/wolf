@@ -21,7 +21,7 @@ def session_of(middleware, cookie):
         cookies={middleware.cookie_name: cookie},
         domain="localhost", root_path="")
     middleware(lambda request: Mock(status=200, cookies={}))(request)
-    (type_, session), _ = request.context.register_local_value.call_args
+    (type_, session), _ = request.services.register_local_value.call_args
     assert type_ is Session
     return session
 
@@ -88,7 +88,7 @@ def test_session_persistence(
     request = Mock(cookies=cookies, domain="localhost", root_path="")
 
     def handler(request):
-        (_, session), _ = request.context.register_local_value.call_args
+        (_, session), _ = request.services.register_local_value.call_args
         session.get("key")
         if change:
             session["key"] = "value"
@@ -111,7 +111,7 @@ def test_session_touch():
         request = Mock(cookies=cookies, domain="localhost", root_path="")
 
         def view(request):
-            (_, session), _ = request.context.register_local_value.call_args
+            (_, session), _ = request.services.register_local_value.call_args
             handler(session)
             return Mock(status=status, cookies={})
 

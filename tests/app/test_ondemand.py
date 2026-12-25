@@ -24,7 +24,7 @@ def request_():
     services = Registry()
     services.register_factory(User, User)
     request = Request(EnvironBuilder.blank("/").environ)
-    with request(services):
+    with request.open(services):
         yield request
 
 
