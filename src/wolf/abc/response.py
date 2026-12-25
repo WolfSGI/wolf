@@ -34,7 +34,10 @@ class ResponseProtocol(Generic[F]):
     ):
         self.status = HTTPStatus(status)
         self.body = body
-        self.headers = ResponseHeaders(headers)  # idempotent.
+        # A copy: those that are given may be shared.
+        self.headers = ResponseHeaders()
+        if headers is not None:
+            self.headers.update(ResponseHeaders(headers))
         self._finishers = None
 
     def add_finisher(self, task: F):

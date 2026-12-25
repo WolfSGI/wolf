@@ -2,6 +2,7 @@ import pytest
 import webtest
 from unittest.mock import Mock
 from http import HTTPStatus
+from kettu.response import ResponseHeaders
 from wolf.app.response import Response
 
 
@@ -161,3 +162,50 @@ def test_exception_finisher():
     response.close()
     assert calls == [1, 3]
     assert len(response._finishers) == 0
+
+
+@pytest.mark.parametrize("create", (
+    lambda headers: Response(200, "body", headers),
+    lambda headers: Response.json({}, headers=headers),
+    lambda headers: Response.html("body", headers=headers),
+    lambda headers: Response.redirect("/", headers=headers),
+))
+def test_headers_are_not_shared(create):
+    shared = ResponseHeaders({"X-Name": "value"})
+    shared.cookies["known"] = "known=1"
+    response = create(shared)
+    response.headers["X-Other"] = "other"
+    response.cookies["new"] = "new=1"
+    assert response.headers["X-Name"] == "value"
+    assert set(response.cookies) == {"known", "new"}
+    assert dict(shared) == {
+        "x-name": "value", "set-cookie": ("known=1",)}
+
+
+def test_headers_received_several_times():
+    response = Response(headers=[("Vary", "Accept"), ("Vary", "Cookie")])
+    assert response.headers["Vary"] == "Accept, Cookie"
+
+
+@pytest.mark.parametrize("read", (1, 2))
+def test_stream_is_closed_with_the_response(read):
+    calls = []
+
+    def stream():
+        try:
+            yield b"a"
+            yield b"b"
+        finally:
+            calls.append("stream")
+
+    response = Response(200, body=stream())
+    response.add_finisher(lambda response: calls.append("finisher"))
+    result = response({}, Mock())
+    blocks = iter(result)
+    for _ in range(read):
+        next(blocks)
+    assert calls == []
+
+    # The server does it, even if the client left.
+    result.close()
+    assert calls == ["stream", "finisher"]

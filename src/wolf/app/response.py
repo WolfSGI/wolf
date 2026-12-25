@@ -32,13 +32,17 @@ class Response(WSGICallable, ResponseProtocol[Finisher]):
     """
 
     def close(self):
-        """Exhaust the list of finishers. No error is handled here.
-        An exception will cause the closing operation to fail during iteration.
+        """Close the body, then exhaust the list of finishers.
+
+        No error is handled here. An exception will cause the closing operation
+        to fail during iteration.
         """
-        if self._finishers:
-            while self._finishers:
-                finisher = self._finishers.popleft()
-                finisher(self)
+        # A stream may not be finished, if the client left.
+        if hasattr(self.body, "close"):
+            self.body.close()
+        while self._finishers:
+            finisher = self._finishers.popleft()
+            finisher(self)
 
     def __call__(
         self, environ: WSGIEnviron, start_response: StartResponse

@@ -5,7 +5,6 @@ from abc import ABC, abstractmethod
 from collections import UserDict
 from kettu.constants import EMPTY_STATUSES
 from kettu.exceptions import ContentTooLarge, HTTPError, ParsingException
-from kettu.response import ResponseHeaders
 from kettu.types import HeadersT, HTTPCode
 from wolf.app.response import Response
 from wolf.wsgi.types import (
@@ -31,8 +30,7 @@ def error_response(
     """
     if body is None:
         body = HTTPStatus(status).description
-    # A copy: those of an exception may be shared.
-    response = Response(status, body, ResponseHeaders(headers).copy())
+    response = Response(status, body, headers)
     if (
         response.status not in EMPTY_STATUSES
         and "Content-Type" not in response.headers
