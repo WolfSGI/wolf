@@ -1,5 +1,6 @@
 import pytest
 from kettu.exceptions import HTTPError
+from pathlib import PurePosixPath
 from wolf.app.nodes import Mapping
 
 
@@ -82,6 +83,25 @@ def test_mapping_set_del_item():
     script = node.pop('/')
     assert script is basic_app
     assert node == {'/test': basic_app}
+
+
+@pytest.mark.parametrize("written", ("test", "/test", "/test/"))
+@pytest.mark.parametrize("read", (
+    "test", "/test", "/test/", PurePosixPath("test")))
+def test_mapping_same_path_when_reading(written, read):
+    node = Mapping({written: basic_app})
+    assert node[read] is node.get(read) is basic_app
+    assert read in node
+    assert node.setdefault(read, other_app) is basic_app
+    assert node.pop(read) is basic_app
+    assert read not in node
+    assert node.get(read) is None
+    with pytest.raises(KeyError):
+        node[read]
+
+    node[written] = basic_app
+    del node[read]
+    assert node == {}
 
 
 def test_mapping_resolve():

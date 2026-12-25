@@ -89,15 +89,30 @@ class Node(ABC, WSGICallable):
 
 
 class Mapping(Node, UserDict[str, WSGICallable]):
+    """Some scripts by path. "admin", "/admin" and "/admin/" are the same."""
+
+    @staticmethod
+    def normalize(path: str | PurePosixPath) -> str:
+        return str("/" / PurePosixPath(path))
+
     def __setitem__(self, path: str, script: WSGICallable):
-        super().__setitem__(str("/" / PurePosixPath(path)), script)
+        super().__setitem__(self.normalize(path), script)
+
+    def __getitem__(self, path: str) -> WSGICallable:
+        return super().__getitem__(self.normalize(path))
+
+    def __delitem__(self, path: str):
+        super().__delitem__(self.normalize(path))
+
+    def __contains__(self, path: str) -> bool:
+        return super().__contains__(self.normalize(path))
 
     def find(self, environ: WSGIEnviron) -> WSGICallable | None:
         """The script of a path, if any. The environ is adapted to it."""
         # The server can omit the empty variables: see the PEP 3333.
         uri = PurePosixPath(environ.get("PATH_INFO") or "/")
         for current in (uri, *uri.parents):
-            if (script := self.get(str(current))) is not None:
+            if (script := self.data.get(str(current))) is not None:
                 if current.parents:
                     environ["SCRIPT_NAME"] = (
                         environ.get("SCRIPT_NAME", "") + str(current))
