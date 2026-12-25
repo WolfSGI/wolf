@@ -1,12 +1,17 @@
 import inspect
+import structlog
 from collections.abc import Callable, Iterable, Iterator
+from dataclasses import dataclass, field
 from types import FunctionType
 from typing import Sequence, Any, get_args
 from autorouting import Router as BaseRouter, MatchedRoute, RouteGroup
 from kettu.exceptions import HTTPError
 from kettu.types import HTTPMethod, HTTPMethods
 from wolf.pipeline import Wrapper, chain_wrap
-from . import APIView
+from . import APIView, Extra, Params, URIResolver
+
+
+logger = structlog.get_logger("wolf.resolvers.routing")
 
 
 METHODS = frozenset(get_args(HTTPMethod))
@@ -120,3 +125,40 @@ class Router(BaseRouter):
             return value
 
         return routing
+
+
+@dataclass(kw_only=True, repr=False)
+class RouteResolver(URIResolver):
+
+    router: Router = field(default_factory=Router)
+
+    def resolve(self, request):
+        extra = request.get(Extra)
+        extra['request'] = request
+
+        route: MatchedRoute | None = self.router.get(
+            request.path, request.method, extra=extra
+        )
+        if route is None:
+            group = self.router.get_group(request.path)
+            raise routing_error([group], request.method, extra)
+
+        params = request.get(Params)
+        params.update(route.params)
+        request.route = route
+        return route.component(request)
+
+    def path_for(self, name: str, /, **namespace):
+        return self.router.path_for(name, **namespace)
+
+    def __or__(self, other: "RouteResolver") -> "RouteResolver":
+        if not isinstance(other, RouteResolver):
+            return NotImplemented
+        return self.__class__(router=self.router | other.router)
+
+    def __ior__(self, other: "RouteResolver") -> "RouteResolver":
+        if not isinstance(other, RouteResolver):
+            return NotImplemented
+        # A new one: the current router may be shared.
+        self.router = self.router | other.router
+        return self

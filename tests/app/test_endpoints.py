@@ -1,8 +1,8 @@
 import pytest
 import wrapt
 from functools import partial
-from wolf.abc.resolvers import APIView
-from wolf.abc.resolvers.routing import Router, get_endpoints
+from wolf.resolvers import APIView
+from wolf.resolvers.routing import Router, get_endpoints
 
 
 def unnamed(func):

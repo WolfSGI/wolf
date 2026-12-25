@@ -10,7 +10,7 @@ from kettu.headers import ContentType, Cookies, Query, parse_wsgi_path
 from kettu.request import RequestHeaders
 from wolf.utils import immutable_cached_property
 from wolf.abc.request import RequestProtocol
-from wolf.abc.resolvers import URIResolver
+from wolf.resolvers import URIResolver
 from wolf.app.container import RequestContainer
 from wolf.app.parsers import BodyParser, parser
 from wolf.app.response import Response

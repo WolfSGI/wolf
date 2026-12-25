@@ -1,6 +1,6 @@
 import pytest
-from wolf.abc.resolvers.routing import Router
-from wolf.abc.resolvers.traject import ContextRegistry, ViewRegistry
+from wolf.resolvers.routing import Router
+from wolf.resolvers.traject import ContextRegistry, ViewRegistry
 
 
 class Folder:

@@ -6,10 +6,10 @@ from kettu.datastructures import Data
 from kettu.headers import Cookies, Query
 from svcs import Container, Registry
 from svcs.exceptions import ServiceNotFoundError
-from wolf.abc.resolvers.routing import MatchedRoute
+from wolf.resolvers.routing import MatchedRoute
 from wolf.app import Application
 from wolf.app.request import Request
-from wolf.app.resolvers import RouteResolver
+from wolf.resolvers.routing import RouteResolver
 from wolf.app.response import Response
 
 

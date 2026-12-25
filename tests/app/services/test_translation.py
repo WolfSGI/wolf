@@ -4,7 +4,7 @@ from vernacular import Translations
 from vernacular.translate import Translator
 from wolf.app import Application
 from wolf.app.request import Request
-from wolf.app.resolvers import RouteResolver
+from wolf.resolvers.routing import RouteResolver
 from wolf.app.services.translation import Locale, TranslationService
 
 

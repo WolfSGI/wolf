@@ -1,10 +1,10 @@
 import pytest
 from unittest.mock import Mock
-from wolf.abc.resolvers.traversing import PublicationRoot, Publisher
+from wolf.resolvers.traversing import PublicationRoot, Publisher
 from wolf.app import Application
 from wolf.app.middlewares import Protected
 from wolf.app.request import Request
-from wolf.app.resolvers import TraversingResolver
+from wolf.resolvers.traversing import TraversingResolver
 from wolf.app.response import Response
 
 

@@ -4,7 +4,7 @@ from svcs import Registry
 from svcs.exceptions import ServiceNotFoundError
 from typing import Any
 from webtest.app import TestRequest as EnvironBuilder
-from wolf.abc.resolvers import APIView
+from wolf.resolvers import APIView
 from wolf.app.decorators import ondemand
 from wolf.app.render import html
 from wolf.app.request import Request

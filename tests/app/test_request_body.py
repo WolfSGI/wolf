@@ -8,7 +8,7 @@ from wolf.app import Application
 from wolf.app.nodes import Mapping
 from wolf.app.parsers import BodyParser, parser
 from wolf.app.request import Request
-from wolf.app.resolvers import RouteResolver
+from wolf.resolvers.routing import RouteResolver
 from wolf.app.response import Response
 
 

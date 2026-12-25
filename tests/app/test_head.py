@@ -2,12 +2,12 @@ import pytest
 from pathlib import Path
 from unittest.mock import Mock
 from webtest.app import TestRequest as EnvironBuilder
-from wolf.abc.resolvers import APIView
-from wolf.abc.resolvers.routing import Router
-from wolf.abc.resolvers.typed_router import TypedRouter
+from wolf.resolvers import APIView
+from wolf.resolvers.routing import Router
+from wolf.resolvers.typed_router import TypedRouter
 from kettu.exceptions import HTTPError
 from wolf.app import Application
-from wolf.app.resolvers import RouteResolver
+from wolf.resolvers.routing import RouteResolver
 from wolf.app.response import FileWrapperResponse, Response
 
 

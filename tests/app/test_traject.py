@@ -1,5 +1,5 @@
 import pytest
-from wolf.abc.resolvers.traject import ContextRegistry, paths
+from wolf.resolvers.traject import ContextRegistry, paths
 
 
 @pytest.mark.parametrize("path, expected", (

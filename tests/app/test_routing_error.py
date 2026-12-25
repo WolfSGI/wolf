@@ -2,10 +2,11 @@ import pytest
 from unittest.mock import Mock
 from webtest.app import TestRequest as EnvironBuilder
 from kettu.exceptions import HTTPError
-from wolf.abc.resolvers.traversing import PublicationRoot
+from wolf.resolvers.traversing import PublicationRoot
 from wolf.app import Application
-from wolf.app.resolvers import (
-    RouteResolver, TrajectResolver, TraversingResolver)
+from wolf.resolvers.routing import RouteResolver
+from wolf.resolvers.traject import TrajectResolver
+from wolf.resolvers.traversing import TraversingResolver
 from wolf.app.response import Response
 
 

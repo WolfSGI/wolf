@@ -1,9 +1,9 @@
 import pytest
 from unittest.mock import Mock
 from webtest.app import TestRequest as EnvironBuilder
-from wolf.abc.resolvers.traject import ContextNotFound, ContextRegistry
+from wolf.resolvers.traject import ContextNotFound, ContextRegistry
 from wolf.app import Application
-from wolf.app.resolvers import TrajectResolver
+from wolf.resolvers.traject import TrajectResolver
 from wolf.app.response import Response
 
 

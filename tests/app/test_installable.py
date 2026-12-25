@@ -5,7 +5,7 @@ from webtest.app import TestRequest as EnvironBuilder
 from wolf.app import Application, pluggability
 from wolf.app.nodes import Mapping
 from wolf.app.pluggability import Installable, install_method
-from wolf.app.resolvers import RouteResolver
+from wolf.resolvers.routing import RouteResolver
 
 
 class App:

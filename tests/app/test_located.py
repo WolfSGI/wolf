@@ -1,8 +1,8 @@
 from types import SimpleNamespace
-from wolf.abc.resolvers import Located
-from wolf.abc.resolvers.traject import ContextRegistry
-from wolf.abc.resolvers.traversing import Publisher
-from wolf.app.resolvers.traject import TrajectResolver
+from wolf.resolvers import Located
+from wolf.resolvers.traject import ContextRegistry
+from wolf.resolvers.traversing import Publisher
+from wolf.resolvers.traject import TrajectResolver
 
 
 class Folder(dict):

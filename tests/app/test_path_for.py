@@ -1,7 +1,7 @@
 import pytest
-from wolf.abc.resolvers import Located
-from wolf.app.resolvers.routing import RouteResolver
-from wolf.app.resolvers.traject import TrajectResolver
+from wolf.resolvers import Located
+from wolf.resolvers.routing import RouteResolver
+from wolf.resolvers.traject import TrajectResolver
 
 
 class Folder:

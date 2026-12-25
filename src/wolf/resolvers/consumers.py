@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
 from signature_registries import Registry, by_order
-from wolf.abc.resolvers import Located
+from wolf.resolvers import Located
 
 
 NOT_FOUND = object()

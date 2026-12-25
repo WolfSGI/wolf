@@ -7,7 +7,7 @@ from http_session import Session, Store
 from webtest import TestApp
 from wolf.app import Application
 from wolf.app.middlewares import HTTPSession
-from wolf.app.resolvers import RouteResolver
+from wolf.resolvers.routing import RouteResolver
 from wolf.app.response import Response
 from wolf.app.services.auth import SessionAuthenticator
 

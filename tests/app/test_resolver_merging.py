@@ -1,14 +1,14 @@
 import operator
 import pytest
 from types import SimpleNamespace
-from wolf.abc.resolvers.consumers import (
+from wolf.resolvers.consumers import (
     NOT_FOUND, BaseConsumer, ConsumerRegistry, base_consumers)
-from wolf.abc.resolvers.traject import ContextRegistry, ViewRegistry
-from wolf.abc.resolvers.routing import Router
-from wolf.abc.resolvers.traversing import Publisher
-from wolf.app.resolvers.routing import RouteResolver
-from wolf.app.resolvers.traject import TrajectResolver
-from wolf.app.resolvers.traversing import TraversingResolver
+from wolf.resolvers.traject import ContextRegistry, ViewRegistry
+from wolf.resolvers.routing import Router
+from wolf.resolvers.traversing import Publisher
+from wolf.resolvers.routing import RouteResolver
+from wolf.resolvers.traject import TrajectResolver
+from wolf.resolvers.traversing import TraversingResolver
 
 
 merges = pytest.mark.parametrize("merge", (operator.or_, operator.ior))

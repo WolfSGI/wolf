@@ -4,7 +4,7 @@ import svcs
 import structlog
 from kettu.exceptions import HTTPError, ParsingException
 from wolf.pipeline import Wrapper, chain_wrap
-from wolf.abc.resolvers import URIResolver, Params, Extra
+from wolf.resolvers import URIResolver, Params, Extra
 from wolf.app.nodes import Mapping, Node, error_response
 from wolf.app.response import Response
 from wolf.app.request import Request

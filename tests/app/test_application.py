@@ -1,5 +1,5 @@
 from wolf.app import Application
-from wolf.app.resolvers import RouteResolver
+from wolf.resolvers.routing import RouteResolver
 
 
 def test_application_is_only_equal_to_itself():

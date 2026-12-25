@@ -1,5 +1,5 @@
 from collections import deque
-from wolf.abc.resolvers.consumers import (
+from wolf.resolvers.consumers import (
     NOT_FOUND, BaseConsumer, ConsumerRegistry, ItemConsumer, base_consumers)
 
 
