@@ -90,3 +90,52 @@ def test_session_persistence(
     response = middleware(handler)(request)
     assert store.set.called is saved
     assert ("sid" in response.cookies) is sent
+
+
+def test_session_touch():
+    """A session that is only read lasts as long as its cookie."""
+    store = Mock()
+    store.get.return_value = {"key": "value"}
+    middleware = HTTPSession(store=store, secret="s3cr3t", salt="p3pp3r")
+    known = {"sid": middleware.manager.sign_id("known")}
+
+    def call(handler, cookies=known, status=200):
+        store.reset_mock()
+        request = Mock(cookies=cookies, domain="localhost", root_path="")
+
+        def view(request):
+            (_, session), _ = request.context.register_local_value.call_args
+            handler(session)
+            return Mock(status=status, cookies={})
+
+        middleware(view)(request)
+
+    def read(session):
+        session.get("key")
+
+    def change(session):
+        session["key"] = "other"
+
+    for status in (200, 404):
+        call(read, status=status)
+        store.touch.assert_called_once_with("known")
+        store.set.assert_not_called()
+
+    # Not read: the store is not used at all.
+    call(lambda session: None)
+    assert not store.mock_calls
+
+    # The change is saved, which is enough.
+    call(change)
+    store.set.assert_called_once()
+    store.touch.assert_not_called()
+
+    # The change is dropped, but the session is still in use.
+    call(change, status=400)
+    store.set.assert_not_called()
+    store.touch.assert_called_once_with("known")
+
+    # There is nothing to extend for a new one.
+    for handler in (read, change):
+        call(handler, cookies=None, status=400)
+        assert not store.mock_calls

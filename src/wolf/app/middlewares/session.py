@@ -62,10 +62,13 @@ class HTTPSession:
             if session.new and self.save_new_empty:
                 session.save()
 
-            if session.modified:
-                if response.status < 400:
-                    session.persist()
-            elif session.new:
+            if session.modified and response.status < 400:
+                session.persist()
+            elif session.accessed and not session.new:
+                # Nothing to save: only its lifetime is extended, like that of
+                # the cookie.
+                self.store.touch(session.sid)
+            elif session.new and not session.modified:
                 return response
 
             response.cookies[self.cookie_name] = self.manager.cookie(
