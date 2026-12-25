@@ -62,10 +62,13 @@ def html(func=None, *, resources: Sequence[Resource] | None = None):
 
         request = args[0]
         needed_resources = request.get(BoundResources, default=None)
+        ui = request.get(UI, default=None)
         if needed_resources is None:
-            logger.warning("No resource injection.")
+            if resources or (ui is not None and ui.resources):
+                logger.warning(
+                    "The resources are not added to the page: "
+                    "no ResourceManager is installed.")
         else:
-            ui = request.get(UI, default=None)
             if ui is not None and ui.resources:
                 needed_resources.precede(ui.resources)
             if resources:
