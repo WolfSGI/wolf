@@ -1,3 +1,4 @@
+import re
 import pytest
 from io import BytesIO
 from svcs import Registry
@@ -68,3 +69,58 @@ def test_slot_with_a_given_ui():
 def test_slot_with_the_registered_ui(ui, request_):
     ui.slots.register(..., name="menu")(lambda request, **kwargs: "menu")
     assert query_slot({"request": request_}, "menu") == "menu"
+
+
+def test_view_and_context_in_the_templates(ui, request_, tmp_path):
+    """They are those of the page, in its layout and its slots too."""
+    names = "${view.name} ${context}"
+    (tmp_path / "page.pt").write_text(f"<p>page {names}</p>")
+    (tmp_path / "layout.pt").write_text(
+        f"<div>layout {names}"
+        '<i tal:replace="structure slot:menu" />'
+        '<i tal:replace="structure content" /></div>')
+    (tmp_path / "menu.pt").write_text(
+        f"<p>menu {names}</p>"
+        '<i tal:repeat="item items" tal:replace="structure item" />')
+    (tmp_path / "item.pt").write_text(f"<p>item {names}</p>")
+    ui.templates.register(tmp_path)
+
+    class Page:
+        name = "Page"
+
+        @renderer(template="page")
+        def GET(self, request, *, context):
+            return {}
+
+    @ui.layouts.register(...)
+    @renderer(template="layout", layout_name=None)
+    def layout(request, view, context, name, content):
+        return {"content": content}
+
+    # For this view only: it has to be known in the layout.
+    @ui.slots.register({"view": Page}, name="menu")
+    @renderer(template="menu", layout_name=None)
+    def menu(request, *, view, context, items):
+        return {"items": [
+            item(request, manager=menu, view=view, context=context)
+            for item in items]}
+
+    @ui.subslots.register(..., name="item")
+    @renderer(template="item", layout_name=None)
+    def item(request, manager, view, context):
+        return {}
+
+    rendered = Page().GET(request_, context="folder")
+    assert re.findall("(\\w+) Page folder", rendered) == [
+        "layout", "menu", "item", "page"]
+
+
+def test_names_given_by_the_view(ui, request_, tmp_path):
+    (tmp_path / "page.pt").write_text("<p>${view} ${context}</p>")
+    ui.templates.register(tmp_path)
+
+    @renderer(template="page", layout_name=None)
+    def page(request, *, context):
+        return {"view": "mine", "context": "too"}
+
+    assert page(request_, context="folder") == "<p>mine too</p>"
