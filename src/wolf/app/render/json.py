@@ -15,4 +15,4 @@ def json(
     if not isinstance(content, (dict, list)):
         raise TypeError(f"Unable to render type: {type(content)}.")
 
-    return request.response_cls.to_json(body=content)
+    return request.response_cls.json(content)

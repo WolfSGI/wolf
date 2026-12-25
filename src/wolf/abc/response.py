@@ -1,5 +1,5 @@
 import orjson
-from typing import Generic, TypeVar, AnyStr
+from typing import Any, Generic, TypeVar
 from collections.abc import Mapping, Iterable, Iterator, Callable
 from http import HTTPStatus
 from collections import deque
@@ -15,6 +15,7 @@ F = TypeVar("F", bound=Callable)
 
 
 HTML = ContentType("text/html", {"charset": "utf-8"})
+JSON = ContentType("application/json", {})
 
 
 class ResponseProtocol(Generic[F]):
@@ -65,44 +66,41 @@ class ResponseProtocol(Generic[F]):
         elif content:
             yield content
 
+    # The type of the content is only a default: the headers can have another.
+
     @classmethod
-    def to_json(
+    def json(
             cls,
-            code: HTTPCode = 200,
-            body: BodyT | None = None,
+            data: Any,
+            status: HTTPCode = 200,
             headers: HeadersT | None = None,
     ) -> "ResponseProtocol":
-        data = orjson.dumps(body)
-        if headers is None:
-            headers = {"Content-Type": "application/json"}
-        else:
-            headers = ResponseHeaders(headers)
-            headers["Content-Type"] = "application/json"
-        return cls(code, data, headers)
+        response = cls(status, orjson.dumps(data), headers)
+        if "Content-Type" not in response.headers:
+            response.headers.content_type = JSON
+        return response
 
     @classmethod
     def html(
             cls,
-            code: HTTPCode = 200,
-            body: AnyStr = b"",
+            body: str | bytes,
+            status: HTTPCode = 200,
             headers: HeadersT | None = None,
     ) -> "ResponseProtocol":
-        response = cls(code, body, headers=headers)
-        response.headers.content_type = HTML
+        response = cls(status, body, headers)
+        if "Content-Type" not in response.headers:
+            response.headers.content_type = HTML
         return response
 
     @classmethod
     def redirect(
             cls,
-            location: str | None,
-            code: HTTPCode = 303,
-            body: BodyT | None = None,
+            location: str,
+            status: HTTPCode = 303,
             headers: HeadersT | None = None,
     ) -> "ResponseProtocol":
-        if code not in REDIRECT_STATUSES:
-            raise ValueError(f"{code}: unknown redirection code.")
-
-        response = cls(code, body, headers=headers)
-        if location is not None:
-            response.headers.location = location
+        if status not in REDIRECT_STATUSES:
+            raise ValueError(f"{status}: unknown redirection code.")
+        response = cls(status, None, headers)
+        response.headers.location = location
         return response

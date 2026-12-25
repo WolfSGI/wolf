@@ -77,7 +77,7 @@ def html(func=None, *, resources: Sequence[Resource] | None = None):
                     request.application_uri
                 )
 
-        return request.response_cls.html(body=content)
+        return request.response_cls.html(content)
 
     if func is None:
         return partial(html, resources=resources)
