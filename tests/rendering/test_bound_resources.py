@@ -1,6 +1,6 @@
 import pytest
 from pathlib import Path
-from wolf.app.render.html import BoundResources
+from wolf.rendering.html import BoundResources
 from html_resources.library import Library
 from html_resources.resources import InlineJSResource, JSResource
 

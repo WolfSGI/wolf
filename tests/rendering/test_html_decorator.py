@@ -7,7 +7,7 @@ from webtest.app import TestRequest as EnvironBuilder
 from html_resources.library import Library
 from html_resources.resources import JSResource
 from structlog.testing import capture_logs
-from wolf.app.render.html import html, BoundResources
+from wolf.rendering.html import html, BoundResources
 from wolf.app.request import Request
 from wolf.app.response import Response
 from wolf.rendering.ui import UI

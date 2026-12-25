@@ -6,7 +6,7 @@ from typing import Any
 from webtest.app import TestRequest as EnvironBuilder
 from wolf.resolvers import APIView
 from wolf.app.decorators import ondemand
-from wolf.app.render import html
+from wolf.rendering import html
 from wolf.app.request import Request
 from wolf.rendering.ui import SubSlotRegistry
 

@@ -3,7 +3,7 @@ import re
 from html_resources.resources import CSSResource
 from svcs import Registry
 from webtest.app import TestRequest as EnvironBuilder
-from wolf.app.render.html import BoundResources, html
+from wolf.rendering.html import BoundResources, html
 from wolf.app.request import Request
 from wolf.rendering.ui import UI
 

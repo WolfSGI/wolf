@@ -9,7 +9,7 @@ from html_resources.resources import Resource
 from html_resources.needed import NeededResources
 
 
-logger = structlog.get_logger("wolf.app.render")
+logger = structlog.get_logger("wolf.rendering")
 
 
 class BoundResources(NeededResources):

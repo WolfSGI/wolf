@@ -3,7 +3,7 @@ from html_resources.store import Repository
 from kettu.exceptions import HTTPError
 from kettu.headers import parse_wsgi_path
 from wolf.app.nodes import Node
-from wolf.app.render.html import BoundResources
+from wolf.rendering.html import BoundResources
 from wolf.app.response import FileWrapperResponse
 from wolf.app.pluggability import Installable
 

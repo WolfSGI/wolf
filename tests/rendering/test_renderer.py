@@ -2,7 +2,7 @@ import re
 import pytest
 from io import BytesIO
 from svcs import Registry
-from wolf.app.render import html, json, renderer
+from wolf.rendering import html, json, renderer
 from wolf.app.request import Request
 from wolf.app.response import FileWrapperResponse, Response
 from wolf.rendering.ui import UI, query_slot
