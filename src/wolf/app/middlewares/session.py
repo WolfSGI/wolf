@@ -34,58 +34,48 @@ class HTTPSession:
             cookie_name=self.cookie_name,
         )
 
+    def get_known_id(self, request) -> str | None:
+        """The session id of the cookie, if there is one and it is valid."""
+        signed = request.cookies and request.cookies.get(self.cookie_name)
+        if not signed:
+            return None
+        try:
+            return str(self.manager.verify_id(signed), "utf-8")
+        except itsdangerous.exc.BadSignature:
+            # Expired, malformed, or signed with another secret.
+            return None
+
     def __call__(self, handler):
         @wraps(handler)
         def http_session_middleware(request, *args, **kwargs):
-            new = True
-            if request.cookies:
-                if sig := request.cookies.get(self.manager.cookie_name):
-                    try:
-                        sid = str(self.manager.verify_id(sig), "utf-8")
-                    except itsdangerous.exc.SignatureExpired:
-                        # Session expired. We generate a new one.
-                        pass
-                    except itsdangerous.exc.BadSignature:
-                        # Malformed, or signed with another secret.
-                        # Invalid, we generate a new one.
-                        pass
-                    else:
-                        new = False
-
-            if new is True:
+            sid = self.get_known_id(request)
+            new = sid is None
+            if new:
                 sid = self.manager.generate_id()
 
             session: Session = self.manager.session_factory(
                 sid, self.manager.store, new=new
             )
             request.context.register_local_value(Session, session)
-            try:
-                response = handler(request, *args, **kwargs)
-            except Exception:
-                # Maybe log.
-                raise
-            else:
-                if not session.modified and (
-                        session.new and self.save_new_empty):
-                    session.save()
+            response = handler(request, *args, **kwargs)
 
-                if session.modified:
-                    if response.status < 400:
-                        session.persist()
+            if session.new and self.save_new_empty:
+                session.save()
 
-                elif session.new:
-                    return response
-
-                domain = self.domain or request.domain
-                cookie = self.manager.cookie(
-                    session.sid,
-                    request.root_path or "/",
-                    domain,
-                    secure=self.secure,
-                    samesite=self.samesite,
-                    httponly=self.httponly,
-                )
-                response.cookies[self.manager.cookie_name] = cookie
+            if session.modified:
+                if response.status < 400:
+                    session.persist()
+            elif session.new:
                 return response
+
+            response.cookies[self.cookie_name] = self.manager.cookie(
+                session.sid,
+                request.root_path or "/",
+                self.domain or request.domain,
+                secure=self.secure,
+                samesite=self.samesite,
+                httponly=self.httponly,
+            )
+            return response
 
         return http_session_middleware

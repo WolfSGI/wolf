@@ -52,3 +52,41 @@ def test_session_expired_cookie():
     with patch.object(TimestampSigner, "get_timestamp", return_value=1000):
         cookie = middleware.manager.sign_id("known")
     assert session_of(middleware, cookie).new
+
+
+@pytest.mark.parametrize(
+        "known, save_new_empty, change, status, saved, sent", (
+    # A new session is only kept if there is something in it.
+    (False, False, False, 200, False, False),
+    (False, True, False, 200, True, True),
+    (False, False, True, 200, True, True),
+    # The cookie of a known one is always renewed.
+    (True, False, False, 200, False, True),
+    (True, True, False, 200, False, True),
+    (True, False, True, 200, True, True),
+    # Nothing is saved by a request that failed.
+    (False, False, True, 400, False, True),
+    (True, False, True, 400, False, True),
+))
+def test_session_persistence(
+        known, save_new_empty, change, status, saved, sent):
+    store = Mock()
+    store.get.return_value = {}
+    middleware = HTTPSession(
+        store=store, secret="s3cr3t", salt="p3pp3r",
+        save_new_empty=save_new_empty)
+
+    cookies = None
+    if known:
+        cookies = {"sid": middleware.manager.sign_id("known")}
+    request = Mock(cookies=cookies, domain="localhost", root_path="")
+
+    def handler(request):
+        (_, session), _ = request.context.register_local_value.call_args
+        if change:
+            session["key"] = "value"
+        return Mock(status=status, cookies={})
+
+    response = middleware(handler)(request)
+    assert store.set.called is saved
+    assert ("sid" in response.cookies) is sent
