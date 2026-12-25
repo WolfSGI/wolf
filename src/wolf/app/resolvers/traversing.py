@@ -1,7 +1,5 @@
 from dataclasses import dataclass, field
-from wolf.abc.resolvers import (
-    URIResolver, Params, Extra, located_path)
-from wolf.abc.resolvers.routing import routing_error
+from wolf.abc.resolvers import URIResolver, located_path
 from wolf.abc.resolvers.traject import ViewRegistry
 from wolf.abc.resolvers.traversing import Publisher, PublicationRoot
 
@@ -16,22 +14,7 @@ class TraversingResolver(URIResolver):
         root = request.get(PublicationRoot)
         leaf, view_path = self.publisher.publish(request, root)
 
-        if not view_path.startswith('/'):
-            view_path = f'/{view_path}'
-
-        extra = request.get(Extra)
-        extra['request'] = request
-        view = self.views.match(
-            leaf, view_path, request.method, extra=extra
-        )
-        if view is None:
-            groups = self.views.get_groups(leaf, view_path)
-            raise routing_error(groups, request.method, extra)
-
-        params = request.get(Params)
-        params.update(view.params)
-        request.route = view
-        return view.component(request, context=leaf)
+        return self.views.call(request, leaf, view_path)
 
     def path_for(self, context: object, name: str, /, **namespace) -> str:
         """The URL of a view of an object. The other variables are its query.

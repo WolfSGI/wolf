@@ -3,8 +3,10 @@ from collections.abc import Mapping
 from pathlib import PurePosixPath
 from inspect import signature, _empty as empty, isclass
 from wolf.abc.request import RequestProtocol
+from wolf.abc.response import ResponseProtocol
 from signature_registries.typed import TypedSet
-from . import Located
+from . import Extra, Located, Params
+from .routing import routing_error
 from .typed_router import TypedRouter
 
 
@@ -51,7 +53,26 @@ class Node:
 
 
 class ViewRegistry(TypedRouter):
-    pass
+    """The views of the contexts, by class."""
+
+    def call(
+            self, request: RequestProtocol, context: t.Any, path: str
+    ) -> ResponseProtocol:
+        """Answer with the view of a context, for what remains of the path."""
+        if not path.startswith('/'):
+            path = f'/{path}'
+
+        extra = request.get(Extra)
+        extra['request'] = request
+        view = self.match(context, path, request.method, extra=extra)
+        if view is None:
+            groups = self.get_groups(context, path)
+            raise routing_error(groups, request.method, extra)
+
+        params = request.get(Params)
+        params.update(view.params)
+        request.route = view
+        return view.component(request, context=context)
 
 
 class ContextRegistry(TypedRouter):
