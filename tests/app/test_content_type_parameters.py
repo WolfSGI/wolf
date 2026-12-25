@@ -76,7 +76,7 @@ def test_content_type_charsets_of_a_parser():
     custom = BodyParser(charsets=["utf-8"])
 
     @custom.register("text/plain")
-    def parse_text(body, mimetype, /, charset="utf-8", **options):
+    def parse_text(body, bodies, /, charset="utf-8", **options):
         return Data(form=[("text", body.read().decode(charset))])
 
     data = custom.parse(BytesIO(b"text"), "text/plain; charset=UTF8")

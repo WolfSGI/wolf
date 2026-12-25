@@ -61,7 +61,7 @@ def test_max_body_size_ways_to_read(read):
     custom = BodyParser(max_size=12)
 
     @custom.register("text/plain")
-    def parse_text(body, mimetype, /, **options):
+    def parse_text(body, bodies, /, **options):
         return Data(form=[("text", read(body))])
 
     content = b"line 1\nline2"

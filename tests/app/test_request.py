@@ -72,7 +72,10 @@ def test_request_response_class():
     class MyResponse(Response):
         ...
 
-    request = Request(environ, response_cls=MyResponse)
+    class MyRequest(Request):
+        response_cls = MyResponse
+
+    request = MyRequest(environ)
     assert request.response_cls is MyResponse
 
 

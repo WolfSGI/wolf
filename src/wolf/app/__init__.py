@@ -21,6 +21,7 @@ Response  # Exposed.
 @dataclass(kw_only=True, repr=False)
 class Application(Node):
     resolver: URIResolver
+    request_cls: type[Request] = Request
     events: Events = field(default_factory=Events)
     services: svcs.Registry = field(default_factory=svcs.Registry)
     middlewares: tuple[Wrapper, ...] = field(default_factory=tuple)
@@ -63,7 +64,7 @@ class Application(Node):
             if sink is not None:
                 return sink
 
-        request: Request = Request(environ)
+        request = self.request_cls(environ)
         self.events.lifecycle.on_request.send(self, request=request)
         with request(self.services):
             try:

@@ -5,14 +5,15 @@ from contextlib import contextmanager
 from svcs.exceptions import ServiceNotFoundError
 from autorouting import MatchedRoute
 from kettu.datastructures import Data
+from kettu.exceptions import HTTPError
 from kettu.headers import ContentType, Cookies, Query, parse_wsgi_path
 from kettu.request import RequestHeaders
 from wolf.utils import immutable_cached_property
 from wolf.abc.request import RequestProtocol
 from wolf.abc.resolvers import URIResolver
 from wolf.app.container import RequestContainer
-from wolf.app.parsers import parser
-from wolf.app.response import Response, FileWrapperResponse
+from wolf.app.parsers import BodyParser, parser
+from wolf.app.response import Response
 from wolf.wsgi.types import WSGIEnviron
 
 
@@ -43,21 +44,25 @@ class Headers(RequestHeaders):
 
 class Request(RequestProtocol[WSGIEnviron]):
 
-    __slots__ = ('environ', 'context', 'response_cls', 'route')
+    """What a client asks, and the services to answer it.
+
+    An application can have its own, given as its `request_cls`::
+
+        class UploadRequest(Request):
+            response_cls = MyResponse
+            body_parser = BodyParser(parser, max_size=200 * 1024 * 1024)
+    """
+
+    response_cls: type[Response] = Response
+    body_parser: BodyParser = parser
 
     context: svcs.Container | None
-    response_cls: type[Response] | type[FileWrapperResponse]
     route: MatchedRoute | None
 
-    def __init__(
-            self,
-            environ: WSGIEnviron,
-            response_cls: type[Response] | type[FileWrapperResponse] = Response
-    ):
+    def __init__(self, environ: WSGIEnviron):
+        self.environ = environ
         self.context = None
         self.route = None  # Set by the resolver.
-        self.environ = environ
-        self.response_cls = response_cls
 
     @contextmanager
     def __call__(self, registry: svcs.Registry) -> 'Request':
@@ -138,11 +143,30 @@ class Request(RequestProtocol[WSGIEnviron]):
     def content_type(self) -> ContentType | None:
         return self.headers.content_type
 
+    @property
+    def body_length(self) -> int | None:
+        """How many bytes can be read, or None: up to the end of the body.
+
+        Without a length, some servers never tell the end. Those that do have
+        this variable, which is not in the PEP 3333 but widely used.
+        """
+        terminated = self.environ.get("wsgi.input_terminated", False)
+        if self.headers.get("Transfer-Encoding"):
+            # It prevails over the length, and only a server can decode it.
+            if not terminated:
+                raise HTTPError(411)
+            return None
+        length = self.headers.content_length
+        if length is None and not terminated:
+            return 0
+        return length
+
     @immutable_cached_property
     def data(self) -> Data:
         if self.content_type is None:
             return Data()
-        return parser.parse(self.body, self.content_type)
+        return self.body_parser.parse(
+            self.body, self.content_type, self.body_length)
 
     def url_for(self, /, *args, **kwargs) -> str:
         """The whole URL of a view: see the `path_for` of the resolver."""

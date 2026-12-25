@@ -1,4 +1,5 @@
 import codecs
+import math
 import orjson
 import re
 import typing as t
@@ -7,7 +8,8 @@ from io import RawIOBase
 from urllib.parse import parse_qsl
 from kettu.constants import WEB_CHARSETS
 from kettu.parsers.multipart import Multipart, charset_key
-from kettu.exceptions import ContentTooLarge, HTTPError
+from kettu.exceptions import (
+    ContentTooLarge, HTTPError, ParsingException)
 from kettu.datastructures import Data
 from kettu.headers import ContentType
 from kettu.types import Boundary, Charset, MIMEType
@@ -18,28 +20,48 @@ MIME_TYPE_REGEX = re.compile(r"^multipart|[-\w.]+/[-\w.\+]+$")
 # In bytes. Files included: they are a part of the body.
 MAX_BODY_SIZE = 10 * 1024 * 1024
 
-Parser = t.Callable[[t.IO, MIMEType, Charset | Boundary | None], Data]
+TOO_LARGE = "The body of the request is too large."
+
+# It is given the body, the `BodyParser` that calls it, and by name the
+# parameters of the Content-Type.
+Parser = t.Callable[..., Data]
 
 
 class LimitedBody(RawIOBase):
     """The body of a request, that can't be read beyond a size.
 
-    The Content-Length is not enough: it can be missing.
+    Nor beyond its length, if it is known. Some servers would wait for more,
+    as long as the connection is open: see the PEP 3333.
     """
 
-    def __init__(self, body: t.IO, max_size: int):
+    def __init__(
+            self,
+            body: t.IO,
+            max_size: int | None = None,
+            length: int | None = None
+    ):
         self.body = body
-        self.remaining = max_size
+        self.remaining = math.inf if max_size is None else max_size
+        self.expected = math.inf if length is None else length
+        if length is not None and length > self.remaining:
+            raise ContentTooLarge(TOO_LARGE)
 
     def readable(self) -> bool:
         return True
 
     def readinto(self, buffer) -> int:
         # A single byte in excess is enough to know.
-        data = self.body.read(min(len(buffer), self.remaining + 1))
+        size = min(len(buffer), self.remaining + 1, self.expected)
+        if not size:
+            return 0
+        data = self.body.read(size)
         if len(data) > self.remaining:
-            raise ContentTooLarge("The body of the request is too large.")
+            raise ContentTooLarge(TOO_LARGE)
+        if not data and self.expected != math.inf:
+            # The connection was lost, or the client is wrong.
+            raise ParsingException("The body of the request is truncated.")
         self.remaining -= len(data)
+        self.expected -= len(data)
         buffer[:len(data)] = data
         return len(data)
 
@@ -52,6 +74,10 @@ class BodyParser(dict[MIMEType, Parser]):
 
     The charset is chosen by the client: accepting any codec known to python
     would let it block the server with 'punycode', which is very slow.
+
+    Another one, for an application, starts with the parsers of wolf::
+
+        BodyParser(parser, max_size=200 * 1024 * 1024)
     """
 
     def __init__(
@@ -84,7 +110,13 @@ class BodyParser(dict[MIMEType, Parser]):
 
         return registration
 
-    def parse(self, body: t.IO, header: str | ContentType) -> Data:
+    def parse(
+            self,
+            body: t.IO,
+            header: str | ContentType,
+            length: int | None = None
+    ) -> Data:
+        """The data of a body. Without a length, it is read up to its end."""
         if isinstance(header, str):
             header = ContentType.from_string(header)
         parser = self.get(header.mimetype)
@@ -100,10 +132,9 @@ class BodyParser(dict[MIMEType, Parser]):
         ):
             raise HTTPError(
                 HTTPStatus.BAD_REQUEST, "Charset is not supported.")
-        if self.max_size is not None:
-            body = LimitedBody(body, self.max_size)
         try:
-            return parser(body, header.mimetype, **header.options)
+            body = LimitedBody(body, self.max_size, length)
+            return parser(body, self, **header.options)
         except ContentTooLarge as exc:
             raise HTTPError(
                 HTTPStatus.REQUEST_ENTITY_TOO_LARGE, str(exc)) from exc
@@ -118,7 +149,7 @@ parser = BodyParser()
 @parser.register("application/json")
 def json_parser(
         body: t.IO,
-        mimetype: MIMEType,
+        bodies: BodyParser,
         /,
         charset: Charset = "utf-8",
         **options: str
@@ -136,7 +167,7 @@ def json_parser(
 @parser.register("multipart/form-data")
 def multipart_parser(
         body: t.IO,
-        mimetype: MIMEType,
+        bodies: BodyParser,
         /,
         boundary: Boundary | None = None,
         **options: str
@@ -145,7 +176,7 @@ def multipart_parser(
         raise ValueError("Missing boundary in Content-Type.")
     # Each part can declare its own charset.
     content_parser = Multipart(
-        f";boundary={boundary}", charsets=parser.charsets)
+        f";boundary={boundary}", charsets=bodies.charsets)
     while chunk := body.read(8192):
         content_parser.feed_data(chunk)
     # The only way to know that the body is not truncated.
@@ -156,7 +187,7 @@ def multipart_parser(
 @parser.register("application/x-www-form-urlencoded")
 def urlencoded_parser(
         body: t.IO,
-        mimetype: MIMEType,
+        bodies: BodyParser,
         /,
         charset: Charset = "utf-8",
         **options: str
