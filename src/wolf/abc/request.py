@@ -67,12 +67,8 @@ class RequestProtocol(ABC, BaseRequestProtocol, Generic[E]):
     def application_uri(self) -> str:
         scheme = self.scheme
         server, port = self.host
-        if not port:
-            port = (scheme == 'https' and 443 or 80)
-
-        if (self.scheme == "http" and port == 80) or (
-            self.scheme == "https" and port == 443
-        ):
+        default_port = 443 if scheme == "https" else 80
+        if not port or port == default_port:
             return f"{scheme}://{server}{self.root_path}"
         return f"{scheme}://{server}:{port}{self.root_path}"
 

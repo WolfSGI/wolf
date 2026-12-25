@@ -4,7 +4,7 @@ from io import BytesIO
 from threading import Barrier
 from kettu.datastructures import Data
 from kettu.headers import Cookies, Query
-from svcs import Registry
+from svcs import Container, Registry
 from svcs.exceptions import ServiceNotFoundError
 from wolf.abc.resolvers.routing import MatchedRoute
 from wolf.app import Application
@@ -86,3 +86,13 @@ def test_request_services_route_not_resolved_yet():
         # This was not remembered.
         request.route = MatchedRoute("/name", "POST", None, {})
         assert request.get(MatchedRoute) is request.route
+
+
+def test_request_service_outside_of_a_request():
+    registry = Registry()
+    with Request(create_environ("name"))(registry):
+        pass
+    # The registry is known, but not the request.
+    with Container(registry) as container:
+        with pytest.raises(ServiceNotFoundError):
+            container.get(Request)

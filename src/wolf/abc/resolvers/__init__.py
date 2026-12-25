@@ -1,5 +1,4 @@
 from typing import Protocol, Any
-from abc import abstractmethod
 from wrapt import ObjectProxy
 from wolf.abc.request import RequestProtocol
 from wolf.abc.response import ResponseProtocol, FileResponseProtocol

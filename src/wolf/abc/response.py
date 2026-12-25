@@ -16,8 +16,6 @@ HeadersT = Mapping[str, str] | Iterable[tuple[str, str]]
 F = TypeVar("F", bound=Callable)
 
 
-UNSET = object()
-
 HTML = ContentType("text/html", {"charset": "utf-8"})
 
 

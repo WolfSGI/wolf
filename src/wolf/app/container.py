@@ -116,6 +116,9 @@ def closing[F: Callable](phase: Phase) -> Callable[[F], F]:
 class RequestContainer(svcs.Container):
     """Close the services by phase, without hiding their errors."""
 
+    # The one that opened this container: see `Request.__call__`.
+    request = None
+
     def _next_to_close(self) -> int:
         """The index of the last created service of the earliest phase."""
         def order(index: int):

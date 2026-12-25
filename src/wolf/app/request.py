@@ -6,7 +6,7 @@ from datetime import datetime
 from svcs.exceptions import ServiceNotFoundError
 from autorouting import MatchedRoute
 from kettu.datastructures import Data
-from kettu.exceptions import HTTPError
+from kettu.exceptions import HTTPError, ParsingException
 from kettu import headers
 from wolf.utils import immutable_cached_property
 from wolf.abc.request import RequestProtocol
@@ -26,6 +26,12 @@ ALL_ETAGS = headers.ETags([])
 UNSET = object()
 
 
+def parse_content_length(value: str) -> int:
+    if not (value.isascii() and value.isdigit()):
+        raise ParsingException("Content length is malformed.")
+    return int(value)
+
+
 def header_property(
         name: str,
         *,
@@ -36,37 +42,15 @@ def header_property(
     """Create a read-only cached header property.
     """
     def getter(request: RequestProtocol):
-        try:
-            value = request.environ[name]
-            if caster is not None:
-                value = caster(value)
-        except KeyError as exc:
+        value = request.environ.get(name, "")
+        if value == "":
+            # The same as a missing one: see the PEP 3333.
             if default is UNSET:
-                raise HTTPError(on_missing) from exc
-            value = default
-        return value
+                raise HTTPError(on_missing)
+            return default
+        return value if caster is None else caster(value)
 
     return immutable_cached_property(getter)
-
-
-def get_matched_route(svcs_container: svcs.Container) -> MatchedRoute:
-    route = svcs_container.get(Request).route
-    if route is None:
-        # The request has not been resolved yet.
-        raise ServiceNotFoundError(MatchedRoute)
-    return route
-
-
-# What can be obtained from any request, with `request.get`. These factories
-# are registered once in a registry. What they return belongs to the container
-# of each request, which gives them the current one.
-REQUEST_SERVICES = {
-    headers.Cookies: lambda svcs_container: (
-        svcs_container.get(Request).cookies),
-    headers.Query: lambda svcs_container: svcs_container.get(Request).query,
-    Data: lambda svcs_container: svcs_container.get(Request).data,
-    MatchedRoute: get_matched_route,
-}
 
 
 class Request(RequestProtocol[WSGIEnviron]):
@@ -93,11 +77,14 @@ class Request(RequestProtocol[WSGIEnviron]):
             if service not in registry:
                 registry.register_factory(service, factory)
 
-        with RequestContainer(registry) as context:
-            context.register_local_value(Request, self)
-            self.context = context
-            yield self
-        self.context = None
+        try:
+            with RequestContainer(registry) as context:
+                context.request = self
+                self.context = context
+                yield self
+        finally:
+            # Its services are closed, even after an error.
+            self.context = None
 
     def get(self, t: type[T], *, default=NONE_PROVIDED):
         if self.context is None:
@@ -145,7 +132,7 @@ class Request(RequestProtocol[WSGIEnviron]):
 
     content_length: int | None = header_property(
         "CONTENT_LENGTH",
-        caster=int,
+        caster=parse_content_length,
         default=None
     )
 
@@ -183,16 +170,19 @@ class Request(RequestProtocol[WSGIEnviron]):
 
     range: headers.Ranges | None = header_property(
         "HTTP_RANGE",
-        caster=headers.Ranges.from_string
+        caster=headers.Ranges.from_string,
+        default=None
     )
 
     if_match: headers.ETags = header_property(
         "HTTP_IF_MATCH",
+        caster=headers.ETags.from_string,
         default=ALL_ETAGS
     )
 
     if_none_match: headers.ETags = header_property(
         "HTTP_IF_NONE_MATCH",
+        caster=headers.ETags.from_string,
         default=ALL_ETAGS
     )
 
@@ -224,8 +214,10 @@ class Request(RequestProtocol[WSGIEnviron]):
             domain, port = headers.parse_host(self.environ["HTTP_HOST"])
         except KeyError:
             domain = self.environ["SERVER_NAME"]
-            port = self.environ.get("SERVER_PORT", None)
-            if port is None:
+            port = self.environ.get("SERVER_PORT")
+            if port:
+                port = int(port)
+            else:
                 port = 80 if self.scheme == "http" else 443
         return domain, port
 
@@ -243,3 +235,31 @@ class Request(RequestProtocol[WSGIEnviron]):
             )
         return Data()
 
+
+def get_current_request(svcs_container: svcs.Container) -> Request:
+    request = getattr(svcs_container, "request", None)
+    if request is None:
+        # This container was not opened by a request.
+        raise ServiceNotFoundError(Request)
+    return request
+
+
+def get_matched_route(svcs_container: svcs.Container) -> MatchedRoute:
+    route = svcs_container.get(Request).route
+    if route is None:
+        # The request has not been resolved yet.
+        raise ServiceNotFoundError(MatchedRoute)
+    return route
+
+
+# What can be obtained from any request, with `request.get`. These factories
+# are registered once in a registry. What they return belongs to the container
+# of each request, which gives them the current one.
+REQUEST_SERVICES = {
+    Request: get_current_request,
+    headers.Cookies: lambda svcs_container: (
+        svcs_container.get(Request).cookies),
+    headers.Query: lambda svcs_container: svcs_container.get(Request).query,
+    Data: lambda svcs_container: svcs_container.get(Request).data,
+    MatchedRoute: get_matched_route,
+}
