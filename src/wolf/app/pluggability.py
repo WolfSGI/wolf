@@ -16,7 +16,8 @@ class Installable:
         """Default method for `Installable`. All methods decorated by the
         `install_method` decorator will be called on the application object.
         """
-        for restrict, func in install_method.find(self):
+        for ann, func in install_method.find(self):
+            restrict = ann["_for"]
             if not isinstance(application, restrict):
                 logger.warning(
                     f"Trying to install on {self} but method {func} "

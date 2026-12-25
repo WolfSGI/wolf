@@ -5,7 +5,7 @@ from beartype import beartype
 from chameleon_rs.codegen import template
 from chameleon_rs.astutil import Symbol
 from signature_registries import TypedRegistry, Registry
-from html_resources.resources import JSResource, CSSResource
+from html_resources.needed import NeededResources
 from wolf.abc.request import RequestProtocol
 from wolf.app.pluggability import Installable
 from wolf.rendering.templates import Templates, EXPRESSION_TYPES
@@ -98,7 +98,16 @@ class UI(Installable):
     layouts: Registry = field(default_factory=LayoutRegistry)
     templates: Templates = field(default_factory=Templates)
     macros: Templates = field(default_factory=Templates)
-    resources: set[JSResource | CSSResource] = field(default_factory=set)
+    # In the order of the page: a style can override the previous ones.
+    resources: NeededResources = field(default_factory=NeededResources)
+
+    def __post_init__(self):
+        if isinstance(self.resources, (set, frozenset)):
+            raise TypeError(
+                "The order of a set changes at each start: "
+                "the resources must be given as a list.")
+        if not isinstance(self.resources, NeededResources):
+            self.resources = NeededResources(self.resources)
 
     def install(self, application):
         application.services.register_value(UI, self)

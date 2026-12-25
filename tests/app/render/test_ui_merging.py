@@ -19,7 +19,7 @@ def create_ui(tmp_path, name, shared):
     ui = UI(
         templates=Templates(folder),
         macros=Templates(folder),
-        resources={CSSResource(f"/{name}.css"), CSSResource("/shared.css")}
+        resources=[CSSResource(f"/{name}.css"), CSSResource("/shared.css")]
     )
     for registry in REGISTRIES:
         for key in (name, "shared"):
