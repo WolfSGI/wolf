@@ -57,3 +57,15 @@ def test_multipart_parser_refused_body(body, status, message):
 def test_multipart_parser_empty_form():
     # This is what a browser sends for a form without any field.
     assert parse(END).form == []
+
+
+@pytest.mark.parametrize("boundary", (
+    "----=_Part_1",  # The java clients.
+    "a b:c/d?e",
+))
+def test_multipart_parser_quoted_boundary(boundary):
+    # Some characters are only allowed between quotes.
+    body = (part(b"value") + END).replace(b"frontier", boundary.encode())
+    data = parser.parse(
+        BytesIO(body), f'multipart/form-data; boundary="{boundary}"')
+    assert data.form == [("name", "value")]

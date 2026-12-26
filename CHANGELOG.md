@@ -128,3 +128,6 @@ applications made with an earlier version of the repository.
   other host: `TrustedHosts(app, hosts=("example.com", ".example.org"))`.
 - A static file that changes while the application is running is sent whole:
   its `Content-Length` was the one of the start.
+- A form with files whose boundary is between quotes, like
+  `boundary="----=_Part_1"`, is read. It was a 400 for these clients, often
+  written in Java.

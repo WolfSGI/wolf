@@ -174,9 +174,11 @@ def multipart_parser(
 ) -> Data:
     if boundary is None:
         raise ValueError("Missing boundary in Content-Type.")
+    # as_header quotes the boundary if needed, like '----=_Part_1'.
+    content_type = ContentType(
+        "multipart/form-data", {"boundary": boundary}).as_header()
     # Each part can declare its own charset.
-    content_parser = Multipart(
-        f";boundary={boundary}", charsets=bodies.charsets)
+    content_parser = Multipart(content_type, charsets=bodies.charsets)
     while chunk := body.read(8192):
         content_parser.feed_data(chunk)
     # The only way to know that the body is not truncated.
