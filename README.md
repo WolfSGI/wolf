@@ -76,6 +76,9 @@ wsgi_app = TrustedHosts(app, hosts=("example.com", ".example.org"))
 `.example.org` is this domain and its subdomains. Give `wsgi_app` to the server,
 instead of `app`.
 
+The log and the threads have to be set too: see
+[In production](docs/README.md#in-production).
+
 ## The path of a request
 
 1. The *sinks* come first: other WSGI applications, each under its own path,
