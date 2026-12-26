@@ -88,7 +88,45 @@ class Router(BaseRouter):
     """The routes of an application, by HTTP method.
 
     A HEAD is answered by the route for GET, unless it has its own.
+
+    Several routes can share a path and a method, if their requirements or
+    their priorities differ. Otherwise, only the first one would ever be used:
+    the second one raises a `ValueError`, when it is added or merged.
     """
+
+    def _check_free(self, path, method, component, requirements, priority):
+        group = self[path] if path in self else {}
+        for route in group.get(method, ()):
+            if (route.priority == priority
+                    and route.requirements == requirements):
+                raise ValueError(
+                    f"{method} {path!r} already has {route.component!r}: "
+                    f"{component!r} needs other requirements or another "
+                    "priority.")
+
+    def _check_mergeable(self, other: BaseRouter):
+        for path, group in other.items():
+            for method, routes in group.items():
+                for route in routes:
+                    self._check_free(path, method, *route)
+
+    def add(self, path, namespace, component, name=None,
+            requirements=None, priority=0):
+        self._check_free(
+            path, namespace, component, requirements or {}, priority)
+        return super().add(
+            path, namespace, component, name=name,
+            requirements=requirements, priority=priority)
+
+    def __or__(self, other):
+        if isinstance(other, BaseRouter):
+            self._check_mergeable(other)
+        return super().__or__(other)
+
+    def __ior__(self, other):
+        if isinstance(other, BaseRouter):
+            self._check_mergeable(other)
+        return super().__ior__(other)
 
     def get(self, path: str, method: HTTPMethod, extra: dict | None = None):
         found = super().get(path, method, extra)
