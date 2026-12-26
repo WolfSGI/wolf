@@ -1,29 +1,15 @@
 from datetime import datetime, timezone
+from http import HTTPStatus
 from pathlib import PurePosixPath
 from html_resources.store import Repository
-from kettu.exceptions import HTTPError, ParsingException
+from kettu.conditions import evaluate_conditions
+from kettu.exceptions import HTTPError
 from kettu.headers import ETag, parse_wsgi_path
-from kettu.request import RequestHeaders
 from wolf.app.nodes import Node
 from wolf.rendering.html import BoundResources
 from wolf.app.request import Headers
 from wolf.app.response import FileWrapperResponse, Response
 from wolf.app.pluggability import Installable
-
-
-def is_not_modified(
-        headers: RequestHeaders, etag: ETag, last_modified: datetime
-) -> bool:
-    """Does the client already have this version? See RFC 9110 § 13.2.2."""
-    if headers.if_none_match is not None:
-        # The date is less precise: it is then ignored.
-        return headers.if_none_match.match(etag, weak=True)
-    try:
-        since = headers.if_modified_since
-    except ParsingException:
-        # A malformed date has to be ignored.
-        return False
-    return since is not None and last_modified <= since
 
 
 class ResourceManager(Installable, Node):
@@ -64,12 +50,15 @@ class ResourceManager(Installable, Node):
         stats = info.filepath.stat()
         # Weak: this is not computed from the content.
         etag = ETag(f"{stats.st_mtime_ns:x}-{stats.st_size:x}", weak=True)
-        # The dates of HTTP have no fraction of a second.
-        last_modified = datetime.fromtimestamp(
-            int(stats.st_mtime), timezone.utc)
+        last_modified = datetime.fromtimestamp(stats.st_mtime, timezone.utc)
 
-        if is_not_modified(Headers(environ), etag, last_modified):
-            response = Response(304)
+        status = evaluate_conditions(
+            Headers(environ), environ["REQUEST_METHOD"], etag, last_modified)
+        if status == HTTPStatus.PRECONDITION_FAILED:
+            # Without the headers below: a cache must not keep it.
+            raise HTTPError(status)
+        if status == HTTPStatus.NOT_MODIFIED:
+            response = Response(status)
         else:
             response = FileWrapperResponse(info.filepath, headers={
                 "Content-Length": str(stats.st_size),

@@ -87,6 +87,14 @@ applications made with an earlier version of the repository.
   `set` raises a `TypeError`.
 - The path of a request is not decoded twice by `TraversingResolver`: `%2541`
   is `%41`, not `A`.
+- Two views for the same path and the same method, with the same requirements
+  and the same priority, raise a `ValueError`, when they are registered or
+  merged. The second one was never used. The same goes for the factories of
+  `ContextRegistry`.
+- The `content_type` of an uploaded file is a string, not bytes.
+- wolf requires kettu 0.6. A `%` in the value of a cookie is written `%25`: if
+  you encoded your values before giving them to `response.cookies`, don't
+  anymore.
 
 **Nodes**
 
@@ -104,6 +112,8 @@ applications made with an earlier version of the repository.
 - `ResourceManager` answers 304, without the file, when the browser already has
   it. The browser asks each time, unless another `cache_control` is given:
   `ResourceManager(repository, "/static", cache_control="max-age=3600")`.
+- `ResourceManager` answers 412 when the condition of `If-Match` or
+  `If-Unmodified-Since` is not met.
 - `TrustedHosts`, a WSGI middleware in `wolf.wsgi.hosts`, answers 400 to any
   other host: `TrustedHosts(app, hosts=("example.com", ".example.org"))`.
 - A static file that changes while the application is running is sent whole:

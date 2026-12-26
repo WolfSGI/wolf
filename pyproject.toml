@@ -24,7 +24,7 @@ dependencies = [
   "http_session >= 0.4",
   "itsdangerous",
   "jsonschema_rs",
-  "kettu >= 0.4",
+  "kettu >= 0.6",
   "orjson",
   "signature_registries >= 0.2",
   "structlog",

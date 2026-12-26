@@ -115,6 +115,23 @@ def test_resources_conditions(app, etag, date, expected):
     assert body == (b"hello();" if expected == 200 else b"")
 
 
+@pytest.mark.parametrize("method, headers, expected", (
+    ("GET", {"If-Match": "*"}, 200),
+    ("GET", {"If-Match": '"other"'}, 412),
+    ("GET", {"If-Unmodified-Since": FUTURE}, 200),
+    ("GET", {"If-Unmodified-Since": OLD}, 412),
+    ("HEAD", {"If-Unmodified-Since": OLD}, 412),
+    # 304 is only for GET and HEAD.
+    ("POST", {"If-None-Match": "*"}, 412),
+))
+def test_resources_precondition_failed(app, method, headers, expected):
+    status, received, body = call(app, URL, method, headers)
+    assert int(status[:3]) == expected
+    # A cache must not keep the error.
+    assert ("cache-control" in received) is (expected == 200)
+    assert ("etag" in received) is (expected == 200)
+
+
 @pytest.mark.parametrize("content", (b"hello world();", b"HELLO();"))
 def test_resources_changed_file(app, tmp_path, content):
     """The application is still running."""
