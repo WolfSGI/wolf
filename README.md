@@ -48,16 +48,18 @@ def hello(request):
     return Response.html(f"Hello {name}")
 ```
 
-`app` is a WSGI application, for any WSGI server. With the one of the standard
-library:
+`app` is a WSGI application, for any WSGI server. We use
+[granian](https://github.com/emmett-framework/granian). If this file is
+`hello.py`:
 
-```python
-from wsgiref.simple_server import make_server
-
-
-if __name__ == "__main__":
-    make_server("localhost", 8000, app).serve_forever()
 ```
+pip install granian
+granian --interface wsgi --blocking-threads 4 hello:app
+```
+
+`--blocking-threads` is how many requests are answered at the same time. By
+default, there can be hundreds of them: with a database, stay below the number
+of its connections.
 
 Then open <http://localhost:8000/hello/you>.
 

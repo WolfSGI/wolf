@@ -12,7 +12,6 @@ def test_readme(tmp_path, monkeypatch):
     blocks = re.findall(
         r"^```python\n(.*?)^```", README.read_text(), re.M | re.S)
     assert blocks
-    # Not as `__main__`: the server is not started.
     namespace = {"__name__": "readme"}
     exec("\n".join(blocks), namespace)
 
