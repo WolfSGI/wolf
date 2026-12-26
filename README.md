@@ -12,6 +12,24 @@ pip install git+https://github.com/WolfSGI/wolf.git
 
 If you come from an earlier version, read the [changelog](CHANGELOG.md).
 
+## What makes it different
+
+**You choose how a path becomes a view.** wolf has three resolvers: by the path
+alone, by factories that make an object from the path, or from object to object
+in a tree. They share the same vocabulary: views are registered, merged,
+filtered and linked to in the same way. See
+[Choosing a resolver](#choosing-a-resolver), or write yours: it is a class with
+a `resolve` method.
+
+**When the path is followed from object to object, each class has its own
+rules.** A *consumer* tells how to go from an object to the next one. It is
+registered for a class, outside of it: your models know nothing about URLs. It
+can take several names of the path at once, and several consumers can complete
+each other on the same class.
+
+This idea comes from Dawnlight, by Martijn Faassen, and from Cromlech, the
+framework that used it.
+
 ## A first application
 
 ```python
