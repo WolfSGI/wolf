@@ -113,6 +113,7 @@ database, and `TraversingResolver` a tree of objects, like the ZODB.
 
 ## Going further
 
+- [The documentation](docs/README.md): the concepts and the API, part by part.
 - [WolfExamples](https://github.com/WolfSGI/WolfExamples): complete
   applications, with each of the resolvers.
 - [wolf_sql](https://github.com/WolfSGI/wolf_sql): a SQL session for each
