@@ -299,7 +299,7 @@ A response is a WSGI application: it is called with `environ` and
 
 ### `wolf.app.response.FileWrapperResponse`
 
-- `FileWrapperResponse(body, status=200, headers=None, *, block_size=4096)`:
+- `FileWrapperResponse(body, status=200, headers=None, *, block_size=65536)`:
   the body is a `pathlib.Path` or a `BytesIO`. The file is opened when the
   response is sent.
 

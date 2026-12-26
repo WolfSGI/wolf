@@ -139,6 +139,8 @@ applications made with an earlier version of the repository.
   in a video. This is for a `Path`. `Accept-Ranges` changes it: `none` always
   sends the whole file, and `bytes` allows it for a `BytesIO`. See
   [sending a file](docs/response.md#sending-a-file).
+- `FileWrapperResponse` reads blocks of 64 KB by default, instead of 4 KB: a
+  large file is sent faster. `block_size` changes it.
 - `TrustedHosts`, a WSGI middleware in `wolf.wsgi.hosts`, answers 400 to any
   other host: `TrustedHosts(app, hosts=("example.com", ".example.org"))`.
 - A static file that changes while the application is running is sent whole:

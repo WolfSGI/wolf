@@ -235,7 +235,7 @@ class FileWrapperResponse(Response):
             status: HTTPCode = 200,
             headers: HeadersT | None = None,
             *,
-            block_size: int = 4096
+            block_size: int = 65536
     ):
         super().__init__(status, body, headers)
         self.block_size = block_size
