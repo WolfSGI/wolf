@@ -145,8 +145,10 @@ def test_context_registry_or_keeps_the_operands(folders, documents):
     folders | documents
     with pytest.raises(LookupError):
         folders.resolve(object(), "/folders/a/documents/b", "GET", None)
-    assert Document not in folders._reverse
-    assert Folder not in documents._reverse
+    with pytest.raises(LookupError):
+        folders.reverse(Document, object)
+    with pytest.raises(LookupError):
+        documents.reverse(Folder, object)
 
 
 def test_context_registry_ior(folders, documents):

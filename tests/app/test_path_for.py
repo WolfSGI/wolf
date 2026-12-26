@@ -189,10 +189,89 @@ def test_traject_path_for_with_a_parent(resolver, variable):
         ) == "/root/1/sub/2/sub/3"
 
 
-def test_traject_path_for_with_a_wrong_parent(resolver, locate):
-    folder = locate("/folders/1")
+def test_traject_path_for_with_a_wrong_parent():
+    class App: ...
+
+    resolver = TrajectResolver()
+    resolver.contexts.register(App, "/folders/{folder_id}")(get_folder)
+    resolver.views.register(Folder, "/", name="view")(view)
+    folder, _ = resolver.contexts.resolve(App(), "/folders/1", "GET", None)
     with pytest.raises(TypeError, match="give both"):
         resolver.path_for(folder, "view", parent=folder)
     with pytest.raises(LookupError, match="No path found from .*Document"):
         resolver.path_for(
             folder, "view", target=Folder(), parent=Document(), folder_id=2)
+
+
+class Commentable:
+    pass
+
+
+class Article(Commentable):
+    pass
+
+
+class Section(Commentable):
+    pass
+
+
+class Comment(Commentable):
+    pass
+
+
+class Site:
+    pass
+
+
+def get_section(request, site, *, section_id) -> Section:
+    return Section()
+
+
+def get_article(request, section, *, article_id) -> Article:
+    return Article()
+
+
+def get_comment(request, parent, *, comment_id) -> Comment:
+    return Comment()
+
+
+@pytest.fixture
+def site():
+    """The same factory of comments is used at every level."""
+    resolver = TrajectResolver()
+    resolver.contexts.register(Site, "/sections/{section_id}")(get_section)
+    resolver.contexts.register(Section, "/articles/{article_id}")(get_article)
+    resolver.contexts.register(
+        Commentable, "/comments/{comment_id}")(get_comment)
+    resolver.views.register(object, "/", name="view")(view)
+    return resolver
+
+
+@pytest.mark.parametrize("path", (
+    "/sections/1", "/sections/1/articles/2", "/sections/1/comments/3"))
+def test_traject_path_for_a_shared_factory(site, path):
+    parent, _ = site.contexts.resolve(Site(), path, "GET", None)
+    expected = f"{path}/comments/9"
+    assert site.path_for(
+        parent, "view", target=Comment(), parent=parent, comment_id=9
+    ) == expected
+
+    # The URL leads back to where it was made for.
+    found, _ = site.contexts.resolve(Site(), expected, "GET", None)
+    assert isinstance(found, Comment)
+    assert found.__parent__.__path__ == path
+    assert site.path_for(found, "view") == expected
+
+    if not isinstance(parent, Comment):
+        # Otherwise, without a parent, the target is a sibling.
+        assert site.path_for(
+            parent, "view", target=Comment(), comment_id=9) == expected
+
+
+def test_traject_path_for_a_shared_factory_from_the_root(site):
+    # The shortest path: only a parent can tell that it is in an article.
+    assert site.path_for(
+        Site(), "view", target=Comment(), section_id=1, comment_id=9
+    ) == "/sections/1/comments/9"
+    with pytest.raises(LookupError, match="No path found from .*Site"):
+        site.path_for(Site(), "view", target=Folder())

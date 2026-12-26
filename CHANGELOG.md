@@ -109,6 +109,14 @@ applications made with an earlier version of the repository.
 - `request.url_for` returns the URL of a view, with any resolver.
 - `TraversingResolver.path_for` is available.
 - `TrajectResolver.path_for` accepts the `parent` of the target.
+- `TrajectResolver.path_for` finds the URLs through the factories that are
+  registered for a parent of a class, as the requests do. If one of them is a
+  shorter way to the target than those used until now, the URL changes. It also
+  accepts the factories that announce a union, or a parent of the target.
+- The factories of `ContextRegistry` can have their annotations as text, with
+  `from __future__ import annotations`: no URL was found through them. A name
+  that is only imported under `TYPE_CHECKING` is now a `NameError`, when the
+  factory is registered.
 - `HTTPSession` warns when it has no `salt`: the HTTP sessions are lost at
   each restart.
 - `ResourceManager` answers 304, without the file, when the browser already has

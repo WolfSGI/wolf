@@ -329,7 +329,11 @@ A factory is registered for the class it starts from. The root is the
 `Application`. It receives the request, the parent, and the variables of its
 path by name.
 
-- **Its return annotation is required**: this is how the URLs are found back.
+- **Its return annotation is required**: this is how the URLs are found back. If
+  it returns objects of several classes, announce them all:
+  `-> Folder | Document`. The annotations of a factory are evaluated when it is
+  registered, even with `from __future__ import annotations`: a name that is
+  only imported under `TYPE_CHECKING` is a `NameError`.
 - Without an object, it returns `None`: this is a 404. It can also raise a
   `HTTPError`.
 
@@ -340,6 +344,68 @@ client.get("/folders/1/documents/b", status=404)
 
 The longest path is tried first. A factory is only used if what it accepts is
 at the beginning of the path.
+
+### A factory for several classes
+
+As for the views, a class has the factories of its parents. A factory that is
+registered for a base class is thus used at every level, without being written
+again:
+
+```python
+class Commentable:
+    pass
+
+
+class Album(Commentable):
+    pass
+
+
+class Photo(Commentable):
+    pass
+
+
+class Comment:
+    pass
+
+
+gallery = Application(resolver=TrajectResolver())
+contexts = gallery.resolver.contexts
+
+
+@contexts.register(Application, "/albums/{album_id}")
+def get_album(request, root, *, album_id) -> Album:
+    return Album()
+
+
+@contexts.register(Album, "/photos/{photo_id}")
+def get_photo(request, album, *, photo_id) -> Photo:
+    return Photo()
+
+
+@contexts.register(Commentable, "/comments/{comment_id}")
+def get_comment(request, parent, *, comment_id) -> Comment:
+    return Comment()
+
+
+@gallery.resolver.views.register(Commentable, "/", name="view")
+def view_commentable(request, *, context):
+    return Response.json(request.url_for(
+        context, "view", target=Comment(), comment_id="9"))
+
+
+@gallery.resolver.views.register(Comment, "/", name="view")
+def view_comment(request, *, context):
+    return Response.json(context.__parent__.__class__.__name__)
+
+
+client = TestApp(gallery)
+assert client.get("/albums/1").json == (
+    "http://localhost/albums/1/comments/9")
+assert client.get("/albums/1/photos/2").json == (
+    "http://localhost/albums/1/photos/2/comments/9")
+assert client.get("/albums/1/comments/9").json == "Album"
+assert client.get("/albums/1/photos/2/comments/9").json == "Photo"
+```
 
 ### The views of a class
 
@@ -353,6 +419,7 @@ def show_class(request, *, context):
     return Response.json(context.__class__.__name__)
 
 
+client = TestApp(library)
 assert client.get("/class").json == "Application"
 assert client.get("/folders/1/class").json == "Folder"
 ```
@@ -380,6 +447,15 @@ assert path_for(
     library, "view", target=Document("b", ""), folder_id="1", document_id="b"
 ) == "/folders/1/documents/b"
 ```
+
+The URL is found by following the factories, from the class of the source to the
+class of the target. When several ways lead to it, the one with the fewest
+factories is used. From the root, a comment of the gallery is thus the one of an
+album: only `parent` tells that it is in a photo.
+
+A factory that announces a base class leads to the objects of its subclasses,
+but not to what is below them: their own factories are not known from the base
+class. Announce these subclasses instead.
 
 ## `TraversingResolver`
 

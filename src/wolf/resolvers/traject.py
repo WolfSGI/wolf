@@ -1,14 +1,16 @@
 import typing as t
+from collections import deque
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from inspect import signature, _empty as empty, isclass
+from types import UnionType
 from autorouting.url import RouteURL
 from html_resources.store import normalize
 from kettu.exceptions import HTTPError
 from wolf.abc.request import RequestProtocol
 from wolf.abc.response import ResponseProtocol
 from wolf.app import Application
-from signature_registries.typed import TypedSet
+from signature_registries import TypedValue
 from . import Extra, Located, Params, URIResolver, located_path
 from .routing import routing_error
 from .typed_router import TypedRouter
@@ -35,25 +37,11 @@ def paths(path: str) -> t.Iterator[tuple[str, str]]:
         stub = stub.rpartition("/")[0]
 
 
-class Node:
-
-    def __init__(self, cls, path):
-        self.cls = cls
-        self.path = path
-
-    def __hash__(self):
-        return hash(self.cls)
-
-    def __eq__(self, other):
-        if isinstance(other, Node):
-            return self.cls == other.cls and self.path == other.path
-        elif isclass(other):
-            return other == self.cls
-        raise TypeError(
-            f"Cannot establish equality between {self!r} and {other!r}")
-
-    def __repr__(self):
-        return f"{self.cls} -> {self.path}"
+def announced_classes(annotation: t.Any) -> list[type[t.Any]]:
+    """What a factory says that it returns: several classes in a union."""
+    if t.get_origin(annotation) in (t.Union, UnionType):
+        return [cls for cls in t.get_args(annotation) if isclass(cls)]
+    return [annotation] if isclass(annotation) else []
 
 
 class ViewRegistry(TypedRouter):
@@ -80,11 +68,26 @@ class ViewRegistry(TypedRouter):
 
 
 class ContextRegistry(TypedRouter):
-    __slots__ = ("_reverse",)
+    """The factories of the contexts, by the class they start from.
+
+    They are also the steps of a graph, from a class to those that a factory
+    announces. The URLs are found in it.
+    """
+    __slots__ = ("_steps", "_routes")
 
     def __init__(self):
-        self._reverse: TypedSet[t.Any, Node] = TypedSet()
+        # For each class, the path and the announced class of its factories.
+        self._steps: TypedValue[t.Any, list[tuple[str, type]]] = TypedValue()
+        # What `get_route` found, by start and target.
+        self._routes: dict[tuple[type, type], RouteURL] = {}
         super().__init__()
+
+    def _add_steps(
+            self, root: type[t.Any], steps: t.Iterable[tuple[str, type]]):
+        self._steps.setdefault(root, []).extend(steps)
+        # A new dict, after the steps: a thread that is still searching in the
+        # former ones writes its result in the former dict.
+        self._routes = {}
 
     def add(
             self,
@@ -94,11 +97,14 @@ class ContextRegistry(TypedRouter):
             factory: Factory,
             **kwargs
     ) -> None:
-        sig = signature(factory)
+        # The annotations may be written as text, or made so by
+        # `from __future__ import annotations`.
+        sig = signature(factory, eval_str=True)
         if sig.return_annotation is empty:
             raise TypeError("Factories need to specify a return type.")
         self[root].add(path, method, factory, **kwargs)
-        self._reverse.add(sig.return_annotation, Node(root, path))
+        self._add_steps(root, [
+            (path, cls) for cls in announced_classes(sig.return_annotation)])
 
     def resolve(
         self,
@@ -126,44 +132,44 @@ class ContextRegistry(TypedRouter):
             return root, path
         raise ContextNotFound(path)
 
-    def reverse(self, node1, node2):
-        path_list = [[node1]]
-        path_index = 0
+    def reverse(self, target: type[t.Any], start: type[t.Any]) -> str:
+        """The path from a class to another one, through the factories.
 
-        # To keep track of previously visited nodes
-        previous_nodes = {node1}
+        As in `resolve`, a class has the factories of its parents. The path
+        with the fewest steps is used, then the one of the closest parent,
+        then the first registered.
 
-        while path_index < len(path_list):
-            current_path = path_list[path_index]
-            last_node = current_path[-1]
-            # Nothing leads to a root: the search goes on elsewhere.
-            next_nodes = self._reverse.get(last_node, ())
+        A factory that announces a parent of the target can lead to it, if
+        none announces the target itself.
+        """
+        found = {}
+        to_visit = deque([(start, "/")])
+        while to_visit:
+            current, path = to_visit.popleft()
+            for steps in self._steps.lookup(current):
+                for step, cls in steps:
+                    if cls not in found:
+                        found[cls] = path + step
+                        to_visit.append((cls, found[cls]))
 
-            # Search goal node
-            for candidate in next_nodes:
-                if candidate == node2:
-                    current_path.append(candidate)
-                    resolved = "/"
-                    for node in reversed(current_path[1:]):
-                        resolved += node.path
-                    return resolved
+        for cls in target.__mro__:
+            if cls in found:
+                return found[cls]
+        raise LookupError(f"No path found from {start!r} to {target!r}.")
 
-            # Add new paths
-            for next_node in next_nodes:
-                if next_node not in previous_nodes:
-                    new_path = current_path[:]
-                    new_path.append(next_node)
-                    path_list.append(new_path)
-                    # To avoid backtracking
-                    previous_nodes.add(next_node)
-            # Continue to next path in list
-            path_index += 1
-        # No path is found
-        raise LookupError(f"No path found from {node2!r} to {node1!r}.")
+    def get_route(self, target: type[t.Any], start: type[t.Any]) -> RouteURL:
+        """What makes the URLs from a class to another one, found once."""
+        routes = self._routes
+        route = routes.get((start, target))
+        if route is None:
+            route = RouteURL.from_path(self.reverse(target, start))
+            routes[start, target] = route
+        return route
 
     def __ior__(self, other: "ContextRegistry"):
         new: ContextRegistry = super().__ior__(other)
-        new._reverse |= other._reverse
+        for root, steps in other._steps.items():
+            new._add_steps(root, steps)
         return new
 
 
@@ -235,10 +241,9 @@ class TrajectResolver(URIResolver):
         root_path = PathFragment(located_path(start))
         factory_path = ''
         if parent is not None or start is not target:
-            traversal_path = self.contexts.reverse(
+            route = self.contexts.get_route(
                 target.__class__, start.__class__)
-            factory_path, namespace = RouteURL.from_path(
-                traversal_path).resolve(namespace, qstring=False)
+            factory_path, namespace = route.resolve(namespace, qstring=False)
 
         view_path = self.views.route_for(target, name, **namespace)
         if view_path is None:
