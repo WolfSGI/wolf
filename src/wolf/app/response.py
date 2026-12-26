@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 from wsgiref.util import FileWrapper
 from kettu.constants import EMPTY_STATUSES, REDIRECT_STATUSES
+from kettu.exceptions import HTTPError
 from kettu.headers import ContentType, Cookies
 from kettu.response import ResponseHeaders
 from kettu.types import HTTPCode
@@ -20,6 +21,7 @@ HeadersT = Mapping[str, str] | Iterable[tuple[str, str]]
 
 HTML = ContentType("text/html", {"charset": "utf-8"})
 JSON = ContentType("application/json", {})
+TEXT = ContentType("text/plain", {"charset": "utf-8"})
 
 
 class ClosingBody:
@@ -135,6 +137,33 @@ class Response(WSGICallable, ResponseProtocol):
         response = cls(status, headers=headers)
         response.headers.location = location
         return response
+
+    @classmethod
+    def error(
+            cls,
+            status: HTTPCode,
+            body: str | bytes | None = None,
+            *,
+            headers: HeadersT | None = None,
+    ) -> "Response":
+        """Describe an error, in plain text. Without a body, the status is.
+
+        An application uses the one of its `response_cls` for all its errors:
+        override it to give them another format.
+        """
+        if body is None:
+            body = HTTPStatus(status).description
+        response = cls(status, body, headers)
+        if (
+            response.status not in EMPTY_STATUSES
+            and "Content-Type" not in response.headers
+        ):
+            response.headers.content_type = TEXT
+        return response
+
+    @classmethod
+    def from_httperror(cls, error: HTTPError) -> "Response":
+        return cls.error(error.status, error.body, headers=error.headers)
 
     def close(self):
         """Close the body, then exhaust the list of finishers.

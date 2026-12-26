@@ -92,9 +92,40 @@ instead of `app`.
    request has failed.
 8. The response is sent.
 
-Any unexpected error, from the second step to the seventh, becomes a 500. What
-is saved, when, and what a failure cancels are described in
+Any unexpected error, from the second step to the seventh, becomes a 500. The
+application can have [its own answers](#answering-to-the-errors) to the errors:
+they are given after the seventh step, once the services are closed. What is
+saved, when, and what a failure cancels are described in
 [`wolf.app.container`](src/wolf/app/container.py).
+
+## Answering to the errors
+
+The errors are described in plain text, unless the application has its own
+answer, for a status or for a type of error:
+
+```python
+class OutOfStock(Exception):
+    pass
+
+
+@app.errors.register(404)
+def not_found(request, error):
+    return Response.html("<h1>There is nothing here.</h1>", status=404)
+
+
+@app.errors.register(OutOfStock)
+def out_of_stock(request, error):
+    return Response.error(409, f"There is no {error} left.")
+
+
+@app.resolver.router.register("/buy/{name}")
+def buy(request):
+    raise OutOfStock(request.route.params["name"])
+```
+
+A view, or a function that it calls, only has to raise the error. See
+[the errors](docs/nodes.md#the-errors) for a page with the layout, and for the
+unexpected ones.
 
 ## Services
 

@@ -12,8 +12,9 @@ class Lifecycle(NamedTuple):
     - `on_response`: the view and the middlewares gave a response. The
       services are still open: an error here prevents the SQL session from
       being committed, but the HTTP session is already saved.
-    - `on_error`: an unexpected error became a 500. The services are closed.
-      A `HTTPError` is an answer, it is not announced.
+    - `on_error`: an unexpected error became a 500, or a handler of `errors`
+      failed. The services are closed. A `HTTPError` is an answer, it is not
+      announced. Neither is an error that has a handler.
 
     To use the services before or after a view, write a middleware. It runs
     while they are open::

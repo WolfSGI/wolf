@@ -20,5 +20,10 @@ def test_readme(tmp_path, monkeypatch):
     assert client.get("/hello/you").text == "Hello you"
     # What comes from the URL is not HTML.
     assert client.get("/hello/%3Cb%3E").text == "Hello &lt;b&gt;"
+    answer = client.get("/unknown", status=404)
+    assert answer.text == "<h1>There is nothing here.</h1>"
+    answer = client.get("/buy/tea", status=409)
+    assert answer.text == "There is no tea left."
+    assert answer.content_type == "text/plain"
     client.post("/contact", status=303)
     assert len(list((tmp_path / "mails" / "new").iterdir())) == 1

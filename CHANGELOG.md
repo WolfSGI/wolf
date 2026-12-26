@@ -119,6 +119,16 @@ applications made with an earlier version of the repository.
   factory is registered.
 - `HTTPSession` warns when it has no `salt`: the HTTP sessions are lost at
   each restart.
+- `app.errors` has the answers of an application to the errors, by type:
+  `@app.errors.register(IntegrityError)`, or by status:
+  `@app.errors.register(404)`. A handler receives the request and
+  the error, once the services are closed. Without any, nothing changes: the
+  errors are described in plain text. See
+  [the errors](docs/nodes.md#the-errors).
+- `Response.error(409, "It already exists.")` describes an error in plain text,
+  and `Response.from_httperror(error)` a `HTTPError`. The errors of an
+  application are made by its own `response_cls`: override `error` to give them
+  another format.
 - `ResourceManager` answers 304, without the file, when the browser already has
   it. The browser asks each time, unless another `cache_control` is given:
   `ResourceManager(repository, "/static", cache_control="max-age=3600")`.

@@ -85,6 +85,37 @@ assert TestApp(safe).get("/").headers["X-Content-Type-Options"] == "nosniff"
 To add a header to all the responses, whatever their class, write a
 [middleware](middlewares.md).
 
+### The format of the errors
+
+`Response.error` makes the answers to the errors, in plain text. An application
+uses the one of its own class: override it, and all its errors change, from the
+404 of the resolver to the unexpected 500. For an API in JSON:
+
+```python
+class ApiResponse(Response):
+
+    @classmethod
+    def error(cls, status, body=None, *, headers=None):
+        if isinstance(body, bytes):  # That of a HTTPError.
+            body = body.decode()
+        return cls.json({"error": body}, status=status, headers=headers)
+
+
+class ApiRequest(Request):
+    response_cls = ApiResponse
+
+
+api_app = Application(resolver=RouteResolver(), request_cls=ApiRequest)
+answer = TestApp(api_app).get("/unknown", status=404)
+assert answer.json == {"error": "Nothing matches the given URI"}
+```
+
+- It also answers when something is broken: it should depend on nothing, neither
+  the services nor a template. For a page, or for a single type of error,
+  register [a handler](nodes.md#the-errors).
+- A `Mapping`, `TrustedHosts` and the static files are not part of the
+  application: they keep the plain text.
+
 ### The headers and the cookies
 
 `response.headers` is a mapping whose names are case-insensitive. The most
@@ -218,6 +249,14 @@ important task, use a queue.
 - `Response.redirect(location, *, status=303, headers=None)`: the default is a
   `303 See Other`: the browser follows it with a GET, even after a POST. A
   status that is not a redirection raises a `ValueError`.
+
+- `Response.error(status, body=None, *, headers=None)`: the description of an
+  error, in plain text unless the headers have another Content-Type. Without a
+  body, this is the description of the status. It is an answer: in a view,
+  [raise a `HTTPError`](#answering-or-refusing) to refuse.
+
+- `Response.from_httperror(error)`: `Response.error`, with the status, the body
+  and the headers of a `HTTPError`.
 
 | Attribute  | |
 |------------|---|
