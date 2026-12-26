@@ -7,11 +7,11 @@ from autorouting import MatchedRoute
 from kettu.datastructures import Data
 from kettu.exceptions import HTTPError
 from kettu.headers import ContentType, Cookies, Query, parse_wsgi_path
-from kettu.request import RequestHeaders
 from wolf.utils import immutable_cached_property
 from wolf.abc.request import RequestProtocol
 from wolf.resolvers import URIResolver
 from wolf.app.container import RequestContainer
+from wolf.app.headers import Headers
 from wolf.app.parsers import BodyParser, parser
 from wolf.app.response import Response
 from wolf.wsgi.types import WSGIEnviron
@@ -20,26 +20,6 @@ from wolf.wsgi.types import WSGIEnviron
 T = t.TypeVar("T")
 
 NONE_PROVIDED = object()
-
-
-class Headers(RequestHeaders):
-    """The headers of a WSGI request, each one parsed when it is first read."""
-
-    __slots__ = ("environ",)
-
-    def __init__(self, environ: WSGIEnviron):
-        super().__init__()
-        self.environ = environ
-
-    def get_raw(self, name: str) -> str | None:
-        key = name.upper().replace("-", "_")
-        if key not in ("CONTENT_TYPE", "CONTENT_LENGTH"):
-            key = f"HTTP_{key}"
-        return self.environ.get(key)
-
-    def get(self, name: str, default: t.Any = None) -> str | t.Any:
-        """Any header, as it was received. An empty one is a missing one."""
-        return self.get_raw(name) or default
 
 
 class Request(RequestProtocol[WSGIEnviron]):

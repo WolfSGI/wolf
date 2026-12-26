@@ -132,6 +132,27 @@ def test_resources_precondition_failed(app, method, headers, expected):
     assert ("etag" in received) is (expected == 200)
 
 
+def test_resources_part(app):
+    _, known, _ = call(app, URL)
+    asked = {"Range": "bytes=5-", "If-Range": known["last-modified"]}
+    status, headers, body = call(app, URL, headers=asked)
+    assert status == "206 Partial Content"
+    assert body == b"();"
+    assert headers == known | {
+        "content-length": "3", "content-range": "bytes 5-7/8"}
+
+    # The conditions come first.
+    asked["If-None-Match"] = known["etag"]
+    assert call(app, URL, headers=asked)[0] == "304 Not Modified"
+    asked["If-Match"] = '"other"'
+    assert call(app, URL, headers=asked)[0] == "412 Precondition Failed"
+
+    # Weak: the client has to use the date.
+    status, _, body = call(app, URL, headers={
+        "Range": "bytes=5-", "If-Range": known["etag"]})
+    assert (status, body) == ("200 OK", b"hello();")
+
+
 @pytest.mark.parametrize("content", (b"hello world();", b"HELLO();"))
 def test_resources_changed_file(app, tmp_path, content):
     """The application is still running."""

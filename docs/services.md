@@ -526,6 +526,9 @@ answer = client.get("/static/shop/style.css")
 assert answer.content_type == "text/css"
 etag = {"If-None-Match": answer.headers["ETag"]}
 client.get("/static/shop/style.css", headers=etag, status=304)
+
+part = {"Range": "bytes=0-0"}
+assert client.get("/static/shop/style.css", headers=part, status=206).text == "p"
 ```
 
 It answers before the middlewares: **these files are public**, even with
@@ -537,7 +540,7 @@ the `restrict` argument of `from_discovery`.
   receives a 304, without the file. With `cache_control="max-age=3600"`, it
   doesn't ask for an hour, and can show an old version. `If-Match` and
   `If-Unmodified-Since` can give a 412. The ETags are weak: `If-Match` only
-  accepts `*`.
+  accepts `*`, and a download is resumed with the date.
 
 It also gives a `BoundResources`, with which a view adds its styles and its
 scripts to the page: see [the resources of a page](rendering.md#the-resources-of-a-page).

@@ -134,6 +134,11 @@ applications made with an earlier version of the repository.
   `ResourceManager(repository, "/static", cache_control="max-age=3600")`.
 - `ResourceManager` answers 412 when the condition of `If-Match` or
   `If-Unmodified-Since` is not met.
+- `FileWrapperResponse`, and so `ResourceManager`, sends the part of a file that
+  is asked for with `Range`: a download can be resumed, and a browser can move
+  in a video. This is for a `Path`. `Accept-Ranges` changes it: `none` always
+  sends the whole file, and `bytes` allows it for a `BytesIO`. See
+  [sending a file](docs/response.md#sending-a-file).
 - `TrustedHosts`, a WSGI middleware in `wolf.wsgi.hosts`, answers 400 to any
   other host: `TrustedHosts(app, hosts=("example.com", ".example.org"))`.
 - A static file that changes while the application is running is sent whole:

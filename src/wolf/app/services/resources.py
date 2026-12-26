@@ -7,7 +7,7 @@ from kettu.exceptions import HTTPError
 from kettu.headers import ETag, parse_wsgi_path
 from wolf.app.nodes import Node
 from wolf.rendering.html import BoundResources
-from wolf.app.request import Headers
+from wolf.app.headers import Headers
 from wolf.app.response import FileWrapperResponse, Response
 from wolf.app.pluggability import Installable
 

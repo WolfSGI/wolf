@@ -202,6 +202,29 @@ assert answer.headers["Content-Length"] == "6"
 `ContentDisposition` gives the name under which the browser saves the file. It
 accepts any name, even one given by a user.
 
+A client can ask for a part of the file, with the `Range` header: this is how
+a browser resumes a download, or moves in a video. It is answered when the
+response is sent, there is nothing to do in the view:
+
+```python
+answer = client.get("/invoice", headers={"Range": "bytes=3-"}, status=206)
+assert answer.text == "EUR"
+assert answer.headers["Content-Range"] == "bytes 3-5/6"
+
+answer = client.get("/invoice", headers={"Range": "bytes=6-"}, status=416)
+assert answer.headers["Content-Range"] == "bytes */6"
+```
+
+- To resume a download, a browser needs to know that the file is still the
+  same. Give an ETag that is not weak, or a `Last-Modified`: if they have
+  changed, the whole file is sent.
+- The `Accept-Ranges` header decides. A `Path` has `bytes`. With `none`, the
+  file is always sent whole: do it if a finisher counts the downloads or
+  deletes the file, as a client can ask for several parts.
+- A `BytesIO` is always sent whole, as its content is often made for each
+  request. If it is always the same, give it `Accept-Ranges: bytes`.
+- Several parts that don't touch give the whole file.
+
 The Content-Type is not guessed. For the static files of a site, use
 [`ResourceManager`](services.md#static-files-resourcemanager).
 
@@ -279,6 +302,13 @@ A response is a WSGI application: it is called with `environ` and
 - `FileWrapperResponse(body, status=200, headers=None, *, block_size=4096)`:
   the body is a `pathlib.Path` or a `BytesIO`. The file is opened when the
   response is sent.
+
+- `select_part(headers, method)`: become a 206 or a 416, if the
+  [headers of the request](request.md) ask for a part of the file. It is called
+  when the response is sent.
+
+- `part`: the offset and the length of what is sent, or `None` for the whole
+  file.
 
 ### `kettu.exceptions.HTTPError`
 

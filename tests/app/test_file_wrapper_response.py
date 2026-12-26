@@ -71,8 +71,8 @@ def test_file_wrapper_response_length(tmp_path):
     ):
         start_response = Mock()
         response({}, start_response).close()
-        assert start_response.call_args.args[1] == [
-            ("content-length", expected)]
+        headers = dict(start_response.call_args.args[1])
+        assert headers["content-length"] == expected
 
 
 def test_file_wrapper_response_without_body():

@@ -101,7 +101,9 @@ def test_head_does_not_open_the_file(app, tmp_path, monkeypatch):
     app.resolver.router.register("/")(
         lambda request: FileWrapperResponse(path, headers={"X-Name": "a"}))
     assert call(app, "HEAD") == (
-        200, {"x-name": "a", "content-length": "7"}, b"")
+        200,
+        {"x-name": "a", "accept-ranges": "bytes", "content-length": "7"},
+        b"")
 
 
 def test_head_most_specific_context():
