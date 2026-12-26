@@ -101,6 +101,8 @@ applications made with an earlier version of the repository.
 - An unexpected error in any node, like a `Mapping`, becomes a 500. It used to
   be raised again, for the server. Override `handle_exception` to return
   `None`, and it still is.
+- In a `Mapping`, an application under `/` is found for a path that starts with
+  two slashes, like `//page`. It was a 404.
 
 ### New features
 

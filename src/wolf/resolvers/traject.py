@@ -1,9 +1,9 @@
 import typing as t
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from pathlib import PurePosixPath
 from inspect import signature, _empty as empty, isclass
 from autorouting.url import RouteURL
+from html_resources.store import normalize
 from kettu.exceptions import HTTPError
 from wolf.abc.request import RequestProtocol
 from wolf.abc.response import ResponseProtocol
@@ -27,12 +27,12 @@ class ContextNotFound(LookupError):
 
 def paths(path: str) -> t.Iterator[tuple[str, str]]:
     """The path, then its parents, each one with what remains after it."""
-    root = PurePosixPath(path)
-    whole = str(root)
-    yield whole, ""
-    for parent in root.parents[:-1]:
-        stub = str(parent)
-        yield stub, whole[len(stub):]
+    path = normalize(path)
+    yield path, ""
+    stub = path.rpartition("/")[0]
+    while stub:
+        yield stub, path[len(stub):]
+        stub = stub.rpartition("/")[0]
 
 
 class Node:

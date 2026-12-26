@@ -4,8 +4,10 @@ from http import HTTPStatus
 from pathlib import PurePosixPath
 from abc import ABC, abstractmethod
 from collections import UserDict
+from html_resources.store import normalize
 from kettu.constants import EMPTY_STATUSES
 from kettu.exceptions import ContentTooLarge, HTTPError, ParsingException
+from kettu.headers import ContentType
 from kettu.types import HeadersT, HTTPCode
 from wolf.app.response import Response
 from wolf.wsgi.types import (
@@ -19,6 +21,8 @@ logger = structlog.get_logger("wolf.app.nodes")
 # In the environ, the headers to add to an error that becomes a response. A
 # middleware can't do it: a service can fail after it, while it is closed.
 ERROR_HEADERS = "wolf.error_headers"
+
+TEXT = ContentType("text/plain", {"charset": "utf-8"})
 
 
 def error_response(
@@ -39,7 +43,7 @@ def error_response(
         response.status not in EMPTY_STATUSES
         and "Content-Type" not in response.headers
     ):
-        response.headers.content_type = "text/plain; charset=utf-8"
+        response.headers.content_type = TEXT
     return response
 
 
@@ -110,18 +114,17 @@ class Mapping(Node, UserDict[str, WSGICallable]):
     def find(self, environ: WSGIEnviron) -> WSGICallable | None:
         """The script of a path, if any. The environ is adapted to it."""
         # The server can omit the empty variables: see the PEP 3333.
-        uri = PurePosixPath(environ.get("PATH_INFO") or "/")
-        for current in (uri, *uri.parents):
-            if (script := self.data.get(str(current))) is not None:
-                if current.parents:
-                    environ["SCRIPT_NAME"] = (
-                        environ.get("SCRIPT_NAME", "") + str(current))
-                if current != uri:
-                    environ["PATH_INFO"] = f"/{uri.relative_to(current)}"
-                else:
-                    environ["PATH_INFO"] = "/"
-                return script
-        return None
+        path = normalize(environ.get("PATH_INFO") or "/")
+        current = path
+        while (script := self.data.get(current)) is None:
+            if current == "/":
+                return None
+            current = current.rpartition("/")[0] or "/"
+        if current != "/":
+            environ["SCRIPT_NAME"] = environ.get("SCRIPT_NAME", "") + current
+            path = path.removeprefix(current) or "/"
+        environ["PATH_INFO"] = path
+        return script
 
     def resolve(self, environ: WSGIEnviron) -> WSGICallable:
         script = self.find(environ)

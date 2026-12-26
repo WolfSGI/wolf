@@ -217,3 +217,44 @@ def test_mapping_find():
 
     environ['PATH_INFO'] = '/test'
     assert node.find(environ) is basic_app
+
+
+@pytest.mark.parametrize("path", ("//a", "///a", "/a/", "/./a"))
+def test_mapping_find_at_the_root(path):
+    environ = {'PATH_INFO': path}
+    assert Mapping({"/": basic_app}).find(environ) is basic_app
+    assert environ.get('SCRIPT_NAME', '') == ''
+
+
+@pytest.mark.parametrize("path, found, script_name, path_info", (
+    # The most complete path wins.
+    ("/a/b/c", "/a/b/c", "/a/b/c", "/"),
+    ("/a/b/c/d", "/a/b/c", "/a/b/c", "/d"),
+    ("/a/b", "/a/b", "/a/b", "/"),
+    ("/a/b/d", "/a/b", "/a/b", "/d"),
+    ("/a/b/d/a/b/c", "/a/b", "/a/b", "/d/a/b/c"),
+    # A name is never cut.
+    ("/a/b/cd", "/a/b", "/a/b", "/cd"),
+    ("/a/bc", None, "", "/a/bc"),
+    ("/a/b.css", None, "", "/a/b.css"),
+    ("/a", None, "", "/a"),
+    ("/x/a/b", None, "", "/x/a/b"),
+))
+@pytest.mark.parametrize("prefix", ("", "/nested"))
+@pytest.mark.parametrize("with_root", (False, True))
+@pytest.mark.parametrize("registered", (
+    ("/a/b", "/a/b/c"), ("/a/b/c", "/a/b")))
+def test_mapping_most_complete_path(
+        registered, with_root, prefix, path, found, script_name, path_info):
+    # A string is enough here: `find` doesn't call the script.
+    node = Mapping({name: name for name in registered})
+    if with_root:
+        node["/"] = "/"
+        found = found or "/"
+
+    environ = {'SCRIPT_NAME': '', 'PATH_INFO': prefix + path}
+    if prefix:
+        assert Mapping({prefix: node}).find(environ) is node
+    assert node.find(environ) == found
+    assert environ == {
+        'SCRIPT_NAME': prefix + script_name, 'PATH_INFO': path_info}
